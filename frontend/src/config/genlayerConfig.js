@@ -2,14 +2,21 @@ import { createClient } from 'genlayer-js';
 import { simulator } from 'genlayer-js/chains';
 import { toHex, toRlp } from 'viem';
 
-// Define studionet configuration
+// Primary and fallback RPC endpoints for studionet
+const RPC_ENDPOINTS = [
+  import.meta.env.VITE_GENLAYER_RPC_URL || 'https://studio.genlayer.fastnode.io',
+  'https://studionet.genlayer.fastnode.io',
+  'https://studio.genlayer.com/api',
+];
+
+// Define studionet configuration with fallback RPC list
 export const studionet = {
   ...simulator,
   id: simulator?.id || 61718,
   name: 'GenLayer Studionet',
   rpcUrls: {
     default: {
-      http: [import.meta.env.VITE_GENLAYER_RPC_URL || 'https://studio.genlayer.fastnode.io'],
+      http: RPC_ENDPOINTS,
     },
   },
 };
@@ -23,11 +30,12 @@ export const GREENLEDGER_CONTRACT_ADDRESS =
 export const STUDIONET_CHAIN = studionet;
 
 /**
- * Creates a GenLayer JS client connected to studionet for read/view operations.
+ * Creates a GenLayer JS client connected to studionet.
  */
 export function getGenLayerClient() {
   return createClient({
-    chain: simulator,
+    chain: studionet,
+    endpoint: RPC_ENDPOINTS[0],
   });
 }
 
@@ -98,18 +106,24 @@ export async function writeContractWithMetaMask({ address, functionName, args, u
 
   const encodedData = encodeGenLayerCalldata({ method: functionName, args });
 
-  const txHash = await window.ethereum.request({
-    method: 'eth_sendTransaction',
-    params: [
-      {
-        from: userAddress,
-        to: address,
-        data: encodedData,
-      },
-    ],
-  });
-
-  return txHash;
+  try {
+    const txHash = await window.ethereum.request({
+      method: 'eth_sendTransaction',
+      params: [
+        {
+          from: userAddress,
+          to: address,
+          data: encodedData,
+        },
+      ],
+    });
+    return txHash;
+  } catch (err) {
+    if (err.message && err.message.includes('502')) {
+      throw new Error('GenLayer Studio RPC returned 502 Bad Gateway. The hosted network node is currently experiencing temporary maintenance. Please try again in a few moments.');
+    }
+    throw err;
+  }
 }
 
 /**
@@ -139,13 +153,13 @@ export async function connectMetaMaskNetwork() {
             {
               chainId: targetChainIdHex,
               chainName: studionet.name || 'GenLayer Studionet',
-              rpcUrls: [studionet.rpcUrls.default.http[0]],
+              rpcUrls: RPC_ENDPOINTS,
               nativeCurrency: {
                 name: 'GEN',
                 symbol: 'GEN',
                 decimals: 18,
               },
-              blockExplorerUrls: [studionet.blockExplorers?.default?.url || 'https://studio.genlayer.fastnode.io/explorer'],
+              blockExplorerUrls: ['https://studio.genlayer.fastnode.io/explorer'],
             },
           ],
         });
