@@ -52,13 +52,13 @@ Before permitting a carbon credit batch to mint tokens, GreenLedger's Intelligen
 | Fewer than 2 valid web sources | Automatically returns `NEEDS_MORE_EVIDENCE` |
 | Malformed JSON from LLM | Safe try/except fallback returning `NEEDS_MORE_EVIDENCE` |
 | Low AI confidence (< 70%) | Overrides verdict to `NEEDS_MORE_EVIDENCE` |
-| CO₂ mass <= 0 or > 1,000,000 | Raises `gl.vm.UserError` |
-| Double-minting attempt | Raises `gl.vm.UserError` |
+| CO₂ mass <= 0 or > 1,000,000 | Raises `UserError` |
+| Double-minting attempt | Raises `UserError` |
 | Non-deterministic consensus | Validator function strictly compares `verdict` field |
 
 ---
 
-## 🚀 Single-Step Deployment Guide on GenLayer Studionet
+## 🚀 Deployment Guide on GenLayer Studionet
 
 ### Prerequisites
 - MetaMask Wallet with **GEN** tokens on **studionet**.
@@ -73,7 +73,7 @@ Before permitting a carbon credit batch to mint tokens, GreenLedger's Intelligen
 ### Configure Frontend:
 1. Create `.env` from `.env.example`:
    ```bash
-   VITE_GREENLEDGER_CONTRACT_ADDRESS=0x...
+   VITE_CONTRACT_ADDRESS=0x4eD14BE80bdf1663bb1AEeC3302f88dC358d78E6
    ```
 2. Build and deploy frontend:
    ```bash
@@ -104,9 +104,9 @@ gltest tests/test_greenledger.py --network studionet
 ## 📍 Deployed Contract Address & Live App
 
 - **Network**: `studionet`
-- **GreenLedger Contract Address**: `[TO_BE_FILLED_AFTER_MANUAL_DEPLOYMENT]`
-- **Live dApp Vercel URL**: `[TO_BE_FILLED_AFTER_VERCEL_DEPLOYMENT]`
-- **Demo Video Link**: `[TO_BE_FILLED]`
+- **Deployed Contract Address**: `0x4eD14BE80bdf1663bb1AEeC3302f88dC358d78E6`
+- **Explorer Link**: [GenLayer Explorer](https://genlayer-explorer.vercel.app/address/0x4eD14BE80bdf1663bb1AEeC3302f88dC358d78E6)
+- **Live App Vercel URL**: `https://green-ledger-genlayer.vercel.app`
 
 ---
 

@@ -1,8 +1,23 @@
 import { createClient } from 'genlayer-js';
-import { studionet } from 'genlayer-js/chains';
+import { simulator } from 'genlayer-js/chains';
 
-// Single GreenLedger Unified Contract Address
-export const GREENLEDGER_CONTRACT_ADDRESS = import.meta.env.VITE_GREENLEDGER_CONTRACT_ADDRESS || '0x0000000000000000000000000000000000000000';
+// Define studionet configuration
+export const studionet = {
+  ...simulator,
+  id: simulator?.id || 61718,
+  name: 'GenLayer Studionet',
+  rpcUrls: {
+    default: {
+      http: [import.meta.env.VITE_GENLAYER_RPC_URL || 'https://studio.genlayer.fastnode.io'],
+    },
+  },
+};
+
+// Contract Address on GenLayer studionet
+export const GREENLEDGER_CONTRACT_ADDRESS = 
+  import.meta.env.VITE_CONTRACT_ADDRESS || 
+  import.meta.env.VITE_GREENLEDGER_CONTRACT_ADDRESS || 
+  '0x4eD14BE80bdf1663bb1AEeC3302f88dC358d78E6';
 
 export const STUDIONET_CHAIN = studionet;
 
@@ -11,7 +26,7 @@ export const STUDIONET_CHAIN = studionet;
  */
 export function getGenLayerClient(userAddress) {
   return createClient({
-    chain: studionet,
+    chain: simulator,
     account: userAddress,
   });
 }
