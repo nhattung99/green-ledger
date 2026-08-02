@@ -1,5 +1,6 @@
 import { createClient } from 'genlayer-js';
 import { simulator } from 'genlayer-js/chains';
+import { toHex, toRlp } from 'viem';
 
 // Define studionet configuration
 export const studionet = {
@@ -22,13 +23,93 @@ export const GREENLEDGER_CONTRACT_ADDRESS =
 export const STUDIONET_CHAIN = studionet;
 
 /**
- * Creates a GenLayer JS client connected to studionet with a user's wallet address.
+ * Creates a GenLayer JS client connected to studionet for read/view operations.
  */
-export function getGenLayerClient(userAddress) {
+export function getGenLayerClient() {
   return createClient({
     chain: simulator,
-    account: userAddress,
   });
+}
+
+/**
+ * Encodes GenLayer calldata for Intelligent Contract methods.
+ */
+export function encodeGenLayerCalldata(data) {
+  const arr = [];
+  
+  function writeNum(to, val) {
+    if (val === 0n) { to.push(0); return; }
+    while (val > 0) {
+      let cur = Number(val & 0x7fn);
+      val >>= 7n;
+      if (val > 0) cur |= 128;
+      to.push(cur);
+    }
+  }
+
+  function encodeNumWithType(to, val, type) {
+    const res = (val << 3n) | BigInt(type);
+    writeNum(to, res);
+  }
+
+  function encodeImpl(to, item) {
+    if (item === null || item === undefined) { to.push(0); return; }
+    if (item === true) { to.push(16); return; }
+    if (item === false) { to.push(8); return; }
+    
+    switch (typeof item) {
+      case 'number': {
+        const bigVal = BigInt(item);
+        encodeNumWithType(to, bigVal >= 0n ? bigVal : -bigVal, bigVal >= 0n ? 1 : 2);
+        return;
+      }
+      case 'bigint': {
+        encodeNumWithType(to, item >= 0n ? item : -item, item >= 0n ? 1 : 2);
+        return;
+      }
+      case 'string': {
+        const strBytes = new TextEncoder().encode(item);
+        encodeNumWithType(to, BigInt(strBytes.length), 4);
+        for (const b of strBytes) to.push(b);
+        return;
+      }
+      case 'object': {
+        if (Array.isArray(item)) {
+          encodeNumWithType(to, BigInt(item.length), 5);
+          for (const el of item) encodeImpl(to, el);
+        }
+        return;
+      }
+    }
+  }
+
+  encodeImpl(arr, data);
+  const encodedBytes = new Uint8Array(arr);
+  return toRlp([encodedBytes].map((param) => toHex(param)));
+}
+
+/**
+ * Sends a write transaction signed by user's MetaMask wallet on studionet.
+ */
+export async function writeContractWithMetaMask({ address, functionName, args, userAddress }) {
+  if (!window.ethereum) {
+    throw new Error('MetaMask is not installed.');
+  }
+
+  const encodedData = encodeGenLayerCalldata({ method: functionName, args });
+
+  const txHash = await window.ethereum.request({
+    method: 'eth_sendTransaction',
+    params: [
+      {
+        from: userAddress,
+        to: address,
+        data: encodedData,
+      },
+    ],
+  });
+
+  return txHash;
 }
 
 /**
