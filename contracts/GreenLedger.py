@@ -1,59 +1,107 @@
-# { "Depends": "py-genlayer:latest" }
-from genlayer import *
+# v0.2.16
+# {
+#   "Seq": [
+#     { "Depends": "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6" }
+#   ]
+# }
+
 import json
+from dataclasses import dataclass
+from genlayer import *
 
-class Contract(gl.Contract):
-    """
-    GreenLedger Unified Intelligent Contract for GenLayer studionet.
+@allow_storage
+@dataclass
+class CarbonBatch:
+    batch_id: str
+    project_name: str
+    claimed_co2_mass: bigint
+    cert_url: str
+    report_url: str
+    verdict: str
+    reason: str
+    confidence: u256
+    sources_checked: DynArray[str]
+
+
+def _parse_verdict_json(raw_text: str) -> dict:
+    cleaned = raw_text.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if len(lines) >= 2 and lines[0].startswith("```"):
+            lines = lines[1:]
+        if len(lines) >= 1 and lines[-1].startswith("```"):
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
     
-    Combines AI-powered multi-source web cross-verification (gl.nondet.web.render & gl.nondet.exec_prompt)
-    with carbon credit token minting and balance tracking in a single deployable contract.
-    """
+    try:
+        data = json.loads(cleaned)
+    except Exception as e:
+        return {
+            "verdict": "NEEDS_MORE_EVIDENCE",
+            "reason": f"Invalid JSON returned by AI validator: {str(e)}",
+            "confidence": 0,
+        }
 
-    batches: TreeMap[str, str]           # batch_id -> json string of metadata & AI verdict
-    verified_statuses: TreeMap[str, str] # batch_id -> "APPROVE" | "REJECT" | "NEEDS_MORE_EVIDENCE"
-    minted_batches: TreeMap[str, bool]   # batch_id -> bool
-    balances: TreeMap[Address, bigint]   # wallet address -> token balance
+    verdict = str(data.get("verdict", "NEEDS_MORE_EVIDENCE")).upper()
+    if verdict not in ["APPROVE", "REJECT", "NEEDS_MORE_EVIDENCE"]:
+        verdict = "NEEDS_MORE_EVIDENCE"
+
+    conf = int(data.get("confidence", 50))
+    if conf < 0 or conf > 100:
+        conf = 50
+
+    reason = str(data.get("reason", "AI validator cross-check completed."))
+
+    if conf < 70 and verdict == "APPROVE":
+        verdict = "NEEDS_MORE_EVIDENCE"
+        reason += f" (Confidence score {conf}% is below safety threshold 70%, escalated to NEEDS_MORE_EVIDENCE)."
+
+    return {
+        "verdict": verdict,
+        "confidence": conf,
+        "reason": reason,
+    }
+
+
+class GreenLedger(gl.Contract):
+    batches: TreeMap[str, CarbonBatch]
+    verified_statuses: TreeMap[str, str]
+    minted_batches: TreeMap[str, bool]
+    balances: TreeMap[str, bigint]
     batch_ids: DynArray[str]
-    owner: Address
 
     def __init__(self):
-        self.owner = gl.message.sender
+        pass
 
     @gl.public.write
-    def submit_batch(self, batch_id: str, project_name: str, claimed_co2_mass: int, cert_url: str, report_url: str) -> str:
-        """
-        Submits a new carbon credit batch claim for multi-source AI verification.
-        """
-        # Edge Case 1: Input Validation
-        if claimed_co2_mass <= 0:
-            raise gl.vm.UserError("Claimed CO2 mass must be greater than zero.")
-        if claimed_co2_mass > 1_000_000:
-            raise gl.vm.UserError("Claimed CO2 mass exceeds single batch limit of 1,000,000 tonnes.")
-        if not cert_url or not report_url:
-            raise gl.vm.UserError("Both primary certification URL and independent report URL are required.")
+    def submit_batch(self, batch_id: str, project_name: str, claimed_co2_mass: bigint, cert_url: str, report_url: str) -> str:
+        if claimed_co2_mass <= bigint(0):
+            raise UserError("Claimed CO2 mass must be greater than zero")
+        if claimed_co2_mass > bigint(1000000):
+            raise UserError("Claimed CO2 mass exceeds single batch limit of 1,000,000 tonnes")
+        if cert_url == "" or report_url == "":
+            raise UserError("Both primary certification URL and independent report URL are required")
 
         batch_key = str(batch_id)
-        current_status = self.verified_statuses.get(batch_key, "")
-        if current_status == "APPROVE":
-            raise gl.vm.UserError(f"Batch {batch_id} is already approved and finalized.")
+        if batch_key in self.verified_statuses:
+            if self.verified_statuses[batch_key] == "APPROVE":
+                raise UserError(f"Batch {batch_id} is already approved and finalized")
 
         def leader_fn() -> dict:
-            # 1. Web Source 1 Fetch
             web1_content = ""
             try:
-                web1_content = gl.nondet.web.render(cert_url, mode="text")
+                res1 = gl.nondet.web.render(cert_url)
+                web1_content = str(res1)
             except Exception:
                 web1_content = ""
 
-            # 2. Web Source 2 Fetch
             web2_content = ""
             try:
-                web2_content = gl.nondet.web.render(report_url, mode="text")
+                res2 = gl.nondet.web.render(report_url)
+                web2_content = str(res2)
             except Exception:
                 web2_content = ""
 
-            # Edge Case 2: Source Count Check (< 2 valid sources -> NEEDS_MORE_EVIDENCE)
             valid_sources = 0
             if len(web1_content.strip()) >= 30:
                 valid_sources += 1
@@ -65,100 +113,65 @@ class Contract(gl.Contract):
                     "verdict": "NEEDS_MORE_EVIDENCE",
                     "reason": "Insufficient web data: Could not successfully fetch at least 2 independent public sources.",
                     "confidence": 0,
-                    "sources_checked": [cert_url, report_url]
                 }
 
-            # 3. LLM Cross-Verification Prompt
-            prompt = f"""
-            You are an AI Validator on GenLayer conducting consensus cross-verification for GreenLedger carbon credit claim.
+            prompt = f"""You are an AI Validator on GenLayer conducting consensus cross-verification for GreenLedger carbon credit claim.
 
-            CLAIM DATA:
-            - Project Name: {project_name}
-            - Claimed CO2 Mass: {claimed_co2_mass} tonnes
-            - Cert URL: {cert_url}
-            - Report URL: {report_url}
+CLAIM DATA:
+- Project Name: {project_name}
+- Claimed CO2 Mass: {claimed_co2_mass} tonnes
+- Primary Cert URL: {cert_url}
+- Independent Audit URL: {report_url}
 
-            SOURCE 1 EXTRACT:
-            {web1_content[:1200]}
+SOURCE 1 EXTRACT:
+{web1_content[:1200]}
 
-            SOURCE 2 EXTRACT:
-            {web2_content[:1200]}
+SOURCE 2 EXTRACT:
+{web2_content[:1200]}
 
-            TASK:
-            Compare Source 1 and Source 2 against the claimed Project Name and CO2 Mass.
-            Determine if the evidence supports the claim.
+TASK:
+Compare Source 1 and Source 2 against the claimed Project Name and CO2 Mass.
+Determine if the evidence supports the claim.
 
-            You MUST reply strictly with valid JSON without markdown codeblocks:
-            {{
-              "verdict": "APPROVE" or "REJECT" or "NEEDS_MORE_EVIDENCE",
-              "reason": "Concise summary of findings",
-              "confidence": integer between 0 and 100
-            }}
-            """
+Return ONLY a valid raw JSON object with NO markdown formatting, NO backticks:
+{{"verdict": "<APPROVE|REJECT|NEEDS_MORE_EVIDENCE>", "confidence": <0-100>, "reason": "<explanation>"}}"""
 
-            try:
-                ai_res_str = gl.nondet.exec_prompt(prompt)
-                cleaned = str(ai_res_str).strip()
-                if cleaned.startswith("```"):
-                    lines = cleaned.split("\n")
-                    if lines[0].startswith("```"):
-                        lines = lines[1:]
-                    if lines and lines[-1].startswith("```"):
-                        lines = lines[:-1]
-                    cleaned = "\n".join(lines).strip()
+            raw = gl.nondet.exec_prompt(prompt)
+            return _parse_verdict_json(raw)
 
-                parsed = json.loads(cleaned)
-                verdict = str(parsed.get("verdict", "NEEDS_MORE_EVIDENCE")).upper()
-                if verdict not in ["APPROVE", "REJECT", "NEEDS_MORE_EVIDENCE"]:
-                    verdict = "NEEDS_MORE_EVIDENCE"
-
-                reason = str(parsed.get("reason", "AI validator completed cross-check."))
-                confidence = int(parsed.get("confidence", 50))
-
-                # Edge Case 4: Confidence Score Threshold Escalation (< 70 -> NEEDS_MORE_EVIDENCE)
-                if confidence < 70 and verdict == "APPROVE":
-                    verdict = "NEEDS_MORE_EVIDENCE"
-                    reason += f" (Confidence score {confidence}% is below safety threshold 70%, escalated to NEEDS_MORE_EVIDENCE)."
-
-                return {
-                    "verdict": verdict,
-                    "reason": reason,
-                    "confidence": confidence,
-                    "sources_checked": [cert_url, report_url]
-                }
-            except Exception as err:
-                return {
-                    "verdict": "NEEDS_MORE_EVIDENCE",
-                    "reason": f"AI evaluation JSON formatting error: {str(err)}",
-                    "confidence": 0,
-                    "sources_checked": [cert_url, report_url]
-                }
-
-        def validator_fn(leaders_res: gl.vm.Result) -> bool:
-            if not isinstance(leaders_res, gl.vm.Return):
+        def validator_fn(leader_res) -> bool:
+            leader_val_dict = getattr(leader_res, 'value', leader_res)
+            if not isinstance(leader_val_dict, dict) or "verdict" not in leader_val_dict:
                 return False
-            my_res = leader_fn()
-            return my_res["verdict"] == leaders_res.calldata["verdict"]
+            try:
+                my_res = leader_fn()
+            except Exception:
+                return False
+            return my_res["verdict"] == leader_val_dict["verdict"]
 
-        eval_result = gl.vm.run_nondet(leader_fn, validator_fn)
+        result = gl.vm.run_nondet(leader_fn, validator_fn)
 
-        verdict = str(eval_result["verdict"])
-        reason = str(eval_result["reason"])
-        confidence = int(eval_result["confidence"])
+        verdict = str(result["verdict"])
+        reason = str(result["reason"])
+        conf = u256(result["confidence"])
 
-        batch_record = {
-            "batch_id": batch_key,
-            "project_name": project_name,
-            "claimed_co2_mass": claimed_co2_mass,
-            "cert_url": cert_url,
-            "report_url": report_url,
-            "verdict": verdict,
-            "reason": reason,
-            "confidence": confidence,
-            "sources_checked": [cert_url, report_url]
-        }
+        sources = DynArray[str]()
+        sources.append(cert_url)
+        sources.append(report_url)
 
-        self.batches[batch_key] = json.dumps(batch_record)
+        new_batch = CarbonBatch(
+            batch_id=batch_key,
+            project_name=project_name,
+            claimed_co2_mass=claimed_co2_mass,
+            cert_url=cert_url,
+            report_url=report_url,
+            verdict=verdict,
+            reason=reason,
+            confidence=conf,
+            sources_checked=sources,
+        )
+
+        self.batches[batch_key] = new_batch
         self.verified_statuses[batch_key] = verdict
         self.batch_ids.append(batch_key)
 
@@ -166,84 +179,69 @@ class Contract(gl.Contract):
 
     @gl.public.write
     def re_verify_batch(self, batch_id: str, new_cert_url: str, new_report_url: str) -> str:
-        """
-        Allows re-submitting updated evidence for a REJECTED or NEEDS_MORE_EVIDENCE batch.
-        """
         batch_key = str(batch_id)
         if batch_key not in self.batches:
-            raise gl.vm.UserError(f"Batch {batch_id} does not exist.")
+            raise UserError(f"Batch {batch_id} does not exist")
 
-        raw_existing = self.batches[batch_key]
-        existing_data = json.loads(raw_existing)
-        
-        if existing_data.get("verdict") == "APPROVE":
-            raise gl.vm.UserError(f"Batch {batch_id} is already APPROVED. Re-verification not allowed.")
+        batch = self.batches[batch_key]
+        if batch.verdict == "APPROVE":
+            raise UserError(f"Batch {batch_id} is already APPROVED. Re-verification not allowed")
 
-        project_name = existing_data["project_name"]
-        claimed_co2_mass = existing_data["claimed_co2_mass"]
-
-        return self.submit_batch(batch_key, project_name, claimed_co2_mass, new_cert_url, new_report_url)
+        return self.submit_batch(batch_key, batch.project_name, batch.claimed_co2_mass, new_cert_url, new_report_url)
 
     @gl.public.write
-    def mint(self, to: Address, batch_id: str, amount: int) -> bool:
-        """
-        Mints carbon credit tokens to specified address if the batch has been APPROVED by AI consensus.
-        """
-        if amount <= 0:
-            raise gl.vm.UserError("Mint amount must be greater than zero.")
+    def mint(self, to: Address, batch_id: str, amount: bigint) -> bool:
+        if amount <= bigint(0):
+            raise UserError("Mint amount must be greater than zero")
 
         batch_key = str(batch_id)
-
-        # Edge Case: Double-mint check
         if self.minted_batches.get(batch_key, False):
-            raise gl.vm.UserError(f"Batch {batch_id} tokens have already been minted.")
+            raise UserError(f"Batch {batch_id} tokens have already been minted")
 
         status = self.verified_statuses.get(batch_key, "")
         if status != "APPROVE":
-            raise gl.vm.UserError(f"Batch {batch_id} is NOT approved. Current verdict: '{status}'. Mint denied.")
+            raise UserError(f"Batch {batch_id} is NOT approved. Current verdict: '{status}'. Mint denied")
 
-        current_bal = self.balances.get(to, bigint(0))
-        self.balances[to] = current_bal + bigint(amount)
+        to_key = str(to)
+        current_bal = self.balances.get(to_key, bigint(0))
+        self.balances[to_key] = current_bal + amount
         self.minted_batches[batch_key] = True
 
         return True
 
     @gl.public.view
-    def get_batch(self, batch_id: str) -> str:
-        """
-        Returns JSON details of a verified batch claim.
-        """
+    def get_batch(self, batch_id: str) -> dict:
         batch_key = str(batch_id)
         if batch_key not in self.batches:
-            raise gl.vm.UserError(f"Batch {batch_id} not found.")
-        return self.batches[batch_key]
+            return {}
+        b = self.batches[batch_key]
+        return {
+            "batch_id": str(b.batch_id),
+            "project_name": str(b.project_name),
+            "claimed_co2_mass": str(b.claimed_co2_mass),
+            "cert_url": str(b.cert_url),
+            "report_url": str(b.report_url),
+            "verdict": str(b.verdict),
+            "reason": str(b.reason),
+            "confidence": int(b.confidence),
+            "sources_checked": [str(u) for u in b.sources_checked],
+        }
 
     @gl.public.view
     def is_approved(self, batch_id: str) -> bool:
-        """
-        Helper method returning True if verdict is APPROVE.
-        """
         batch_key = str(batch_id)
-        status = self.verified_statuses.get(batch_key, "")
-        return status == "APPROVE"
+        if batch_key not in self.verified_statuses:
+            return False
+        return self.verified_statuses[batch_key] == "APPROVE"
 
     @gl.public.view
     def balance_of(self, account: Address) -> bigint:
-        """
-        Returns credit token balance of account.
-        """
-        return self.balances.get(account, bigint(0))
+        return self.balances.get(str(account), bigint(0))
 
     @gl.public.view
     def is_batch_minted(self, batch_id: str) -> bool:
-        """
-        Checks if batch tokens have already been minted.
-        """
         return self.minted_batches.get(str(batch_id), False)
 
     @gl.public.view
     def get_batch_count(self) -> int:
-        """
-        Returns total number of submitted batches.
-        """
         return len(self.batch_ids)

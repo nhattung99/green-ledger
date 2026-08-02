@@ -1,4 +1,4 @@
-# gltest test suite for GreenLedger Unified Intelligent Contract
+# gltest test suite for GreenLedger Unified Intelligent Contract (v0.2.16)
 # Run with: gltest tests/test_greenledger.py --network studionet (or localnet)
 
 import json
@@ -17,7 +17,6 @@ def test_happy_path_verification_and_mint(gltest):
         "verdict": "APPROVE",
         "reason": "Both independent sources verify the 500 tonnes CO2 claim for Solar Energy Project Alpha.",
         "confidence": 95,
-        "sources_checked": ["https://cert.verra.org/9821", "https://gov.audit.report/alpha"]
     })
 
     gltest.sim_installMocks({
@@ -56,7 +55,7 @@ def test_edge_case_single_source_escalation(gltest):
     gltest.sim_installMocks({
         "web.render": {
             "https://valid-source.com": "Some text content here...",
-            "https://dead-url.com": "" # Empty content simulates fail/timeout
+            "https://dead-url.com": ""
         }
     })
 
@@ -82,8 +81,7 @@ def test_edge_case_low_confidence_escalation(gltest):
     mock_llm_low_conf = json.dumps({
         "verdict": "APPROVE",
         "reason": "Sources match but data is ambiguous.",
-        "confidence": 55, # Below 70% threshold
-        "sources_checked": ["https://s1.org", "https://s2.org"]
+        "confidence": 55,
     })
 
     gltest.sim_installMocks({
