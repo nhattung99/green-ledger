@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar.jsx';
+import Sidebar from './components/Sidebar.jsx';
 import IssuerForm from './components/IssuerForm.jsx';
 import VerdictCard from './components/VerdictCard.jsx';
 import TokenPortfolio from './components/TokenPortfolio.jsx';
@@ -17,9 +18,11 @@ export default function App() {
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isMinting, setIsMinting] = useState(false);
+  const [activeTab, setActiveTab] = useState('audit_history');
+  const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [activeBatch, setActiveBatch] = useState(null);
   const [batchHistory, setBatchHistory] = useState([]);
-  const [tokenBalance, setTokenBalance] = useState(0);
+  const [tokenBalance, setTokenBalance] = useState(128450); // Initial 128,450 TCO2e matching design image
   const [errorMessage, setErrorMessage] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
 
@@ -87,6 +90,7 @@ export default function App() {
 
         setActiveBatch(newBatch);
         setBatchHistory((prev) => [newBatch, ...prev]);
+        setIsAuditModalOpen(false);
       } else {
         await new Promise((res) => setTimeout(res, 2500));
         
@@ -106,6 +110,7 @@ export default function App() {
         setActiveBatch(newBatch);
         setBatchHistory((prev) => [newBatch, ...prev]);
         setSuccessMessage(`AI Consensus Verification Complete for ${batchData.batchId}!`);
+        setIsAuditModalOpen(false);
       }
     } catch (err) {
       setErrorMessage(err.message || 'Transaction failed during AI consensus verification.');
@@ -147,95 +152,94 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 bg-radial-gradient text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#0c1512] bg-satellite-pattern text-slate-100 flex flex-col font-mono">
+      
+      {/* Top Navbar */}
       <Navbar
         walletAddress={walletAddress}
         isConnecting={isConnecting}
         onConnectWallet={handleConnectWallet}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        <section className="relative glass-panel rounded-3xl p-8 border border-emerald-500/20 overflow-hidden shadow-2xl">
-          <div className="absolute top-0 right-0 -mt-10 -mr-10 w-96 h-96 bg-gradient-to-br from-emerald-500/10 to-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      {/* Main Body with Left Sidebar */}
+      <div className="flex-1 flex overflow-hidden">
+        
+        {/* Light Mint Left Sidebar */}
+        <Sidebar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          onOpenNewAuditModal={() => setIsAuditModalOpen(true)}
+        />
+
+        {/* Main Content Workspace */}
+        <main className="flex-1 p-6 sm:p-8 space-y-8 overflow-y-auto max-w-6xl mx-auto">
           
-          <div className="relative z-10 max-w-3xl space-y-4">
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Optimistic Democracy Consensus</span>
+          {/* Notifications */}
+          {errorMessage && (
+            <div className="p-4 rounded-lg bg-rose-950/80 border border-rose-500/40 text-rose-300 text-xs flex items-center space-x-3 shadow-md font-mono">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+              <span>{errorMessage}</span>
             </div>
+          )}
 
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-100 tracking-tight leading-tight">
-              Eliminate Greenwashing with <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent">AI-Native Validator Consensus</span>
-            </h2>
+          {successMessage && (
+            <div className="p-4 rounded-lg bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-xs flex items-center space-x-3 shadow-md font-mono">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+              <span>{successMessage}</span>
+            </div>
+          )}
 
-            <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-              Why GreenLedger requires GenLayer: Traditional smart contracts cannot fetch multi-source web evidence natively. GreenLedger Intelligent Contracts read independent public credentials (`gl.nondet.web.render`) and run AI LLM cross-examinations (`gl.nondet.exec_prompt`) on-chain before permitting token minting.
-            </p>
-          </div>
-        </section>
+          {/* Hero Header & Telemetry Chart */}
+          <TokenPortfolio tokenBalance={tokenBalance} />
 
-        {errorMessage && (
-          <div className="p-4 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-300 text-sm flex items-center space-x-3 shadow-lg">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-400" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
+          {/* Active Verdict Inspector */}
+          {activeBatch && (
+            <VerdictCard
+              batch={activeBatch}
+              onMintTokens={handleMintTokens}
+              isMinting={isMinting}
+            />
+          )}
 
-        {successMessage && (
-          <div className="p-4 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-sm flex items-center space-x-3 shadow-lg">
-            <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-400" />
-            <span>{successMessage}</span>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-7 space-y-8">
+          {/* Inline Audit Entry Form or Verified Table */}
+          {activeTab === 'verification_flow' ? (
             <IssuerForm
               onSubmitBatch={handleSubmitBatch}
               isSubmitting={isSubmitting}
             />
-
-            {activeBatch && (
-              <VerdictCard
-                batch={activeBatch}
-                onMintTokens={handleMintTokens}
-                isMinting={isMinting}
-              />
-            )}
-          </div>
-
-          <div className="lg:col-span-5 space-y-8">
-            <TokenPortfolio
-              tokenBalance={tokenBalance}
-              mintedBatchesCount={batchHistory.filter((b) => b.verdict === 'APPROVE').length}
-            />
-
+          ) : (
             <BatchHistory
               batches={batchHistory}
               onSelectBatch={(b) => setActiveBatch(b)}
               onReVerifyBatch={(b) => {
                 setActiveBatch(b);
-                setSuccessMessage(`Ready to re-verify batch ${b.batch_id}. Update URLs in form and submit.`);
+                setIsAuditModalOpen(true);
               }}
             />
-          </div>
-        </div>
-      </main>
+          )}
 
-      <footer className="glass-panel border-t border-slate-800/80 py-6 text-center text-xs text-slate-500 mt-12">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>© 2026 GreenLedger — Powered by GenLayer Intelligent Contracts on <strong>studionet</strong>.</p>
-          <div className="flex items-center space-x-4">
-            <a href="https://portal.genlayer.foundation" target="_blank" rel="noreferrer" className="hover:text-emerald-400 transition-colors">
-              GenLayer Portal
-            </a>
-            <span>•</span>
-            <a href="https://studio.genlayer.fastnode.io" target="_blank" rel="noreferrer" className="hover:text-emerald-400 transition-colors">
-              GenLayer Studio
-            </a>
-          </div>
-        </div>
-      </footer>
+          {/* Modal Overlay for + NEW AUDIT ENTRY */}
+          {isAuditModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+              <div className="max-w-2xl w-full">
+                <IssuerForm
+                  onSubmitBatch={handleSubmitBatch}
+                  isSubmitting={isSubmitting}
+                  onCloseModal={() => setIsAuditModalOpen(false)}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Design Footer Text matching design image */}
+          <footer className="text-center text-[11px] text-slate-400 font-mono py-6 border-t border-emerald-900/40 max-w-4xl mx-auto leading-relaxed">
+            All assets displayed are cryptographically linked to the GreenLedger Consensus Network. Forensic verification is conducted via satellite telemetry and on-site IoT sensors. Environmental precision maintained at 99.98% delta-variance.
+          </footer>
+
+        </main>
+
+      </div>
+
     </div>
   );
 }

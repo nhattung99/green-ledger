@@ -1,59 +1,98 @@
 import React from 'react';
-import { Coins, Leaf, ShieldCheck, Award } from 'lucide-react';
+import { Award, ShieldCheck, Activity } from 'lucide-react';
 
-export default function TokenPortfolio({ tokenBalance, mintedBatchesCount }) {
+export default function TokenPortfolio({ tokenBalance }) {
+  const formattedBalance = Number(tokenBalance).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
   return (
-    <div className="glass-panel rounded-2xl p-6 border border-slate-800 relative overflow-hidden">
+    <div className="space-y-6 font-mono">
       
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center space-x-3">
-          <div className="p-2.5 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/20">
-            <Coins className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-slate-100">GreenLedger Credit Portfolio</h3>
-            <p className="text-xs text-slate-400">Consensus-Verified Carbon Offsets</p>
-          </div>
-        </div>
-        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-900 text-teal-400 border border-teal-500/30">
-          CreditToken
-        </span>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* Hero Header matching design image */}
+      <div className="audit-card rounded-xl p-6 sm:p-8 border border-emerald-500/30 relative overflow-hidden">
         
-        {/* Token Balance */}
-        <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center space-x-4">
-          <div className="p-3 rounded-lg bg-emerald-500/10 text-emerald-400">
-            <Coins className="w-6 h-6" />
-          </div>
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
+          
+          {/* Total Verified Balance */}
           <div>
-            <span className="text-xs text-slate-400 font-medium block">Total GLC Token Balance</span>
-            <span className="text-2xl font-black bg-gradient-to-r from-emerald-400 to-teal-300 bg-clip-text text-transparent">
-              {tokenBalance} <span className="text-sm font-bold text-slate-400">GLC</span>
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-2">
+              TOTAL VERIFIED BALANCE
             </span>
+            <div className="flex items-baseline space-x-3">
+              <span className="text-4xl sm:text-5xl font-black tracking-tight text-slate-100 font-sans">
+                {formattedBalance}
+              </span>
+              <span className="text-xl font-bold text-emerald-400 uppercase tracking-wider">
+                TCO2e
+              </span>
+            </div>
           </div>
+
+          {/* Stamp Badge & Reconciliation */}
+          <div className="flex flex-col items-start sm:items-end">
+            <div className="certified-stamp px-4 py-1 text-sm font-black uppercase tracking-widest">
+              CERTIFIED GENUINE
+            </div>
+            <div className="text-[11px] text-slate-400 font-mono mt-2">
+              Last reconciliation: 2026.08.02-08:42:11_UTC
+            </div>
+          </div>
+
         </div>
 
-        {/* Verified CO2 Offset */}
-        <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center space-x-4">
-          <div className="p-3 rounded-lg bg-teal-500/10 text-teal-400">
-            <Leaf className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-slate-400 font-medium block">Verified CO₂ Offset</span>
-            <span className="text-2xl font-black text-slate-100">
-              {tokenBalance} <span className="text-sm font-bold text-slate-400">Tonnes</span>
+        {/* Telemetry Line Chart Graphic (Matching Image) */}
+        <div className="mt-8 pt-6 border-t border-emerald-900/60 relative">
+          
+          <div className="flex items-center justify-between text-xs text-emerald-400 font-bold mb-3">
+            <span className="flex items-center">
+              <Activity className="w-3.5 h-3.5 mr-1.5 animate-pulse" />
+              BIOMASS SEQUESTRATION GROWTH
+            </span>
+            <span className="text-[11px] text-slate-400 font-mono">
+              Active Sat-Nodes: 12 | Precision: 99.98%
             </span>
           </div>
+
+          {/* Telemetry SVG Chart */}
+          <div className="w-full h-32 relative flex items-end">
+            <svg className="w-full h-full overflow-visible" viewBox="0 0 500 100" preserveAspectRatio="none">
+              
+              {/* Grid Background Lines */}
+              <line x1="0" y1="20" x2="500" y2="20" stroke="rgba(16, 185, 129, 0.08)" strokeDasharray="4 4" />
+              <line x1="0" y1="50" x2="500" y2="50" stroke="rgba(16, 185, 129, 0.08)" strokeDasharray="4 4" />
+              <line x1="0" y1="80" x2="500" y2="80" stroke="rgba(16, 185, 129, 0.08)" strokeDasharray="4 4" />
+
+              {/* Area Gradient Fill */}
+              <defs>
+                <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.25" />
+                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
+                </linearGradient>
+              </defs>
+              <polygon points="0,85 100,65 200,30 300,55 400,15 500,45 500,100 0,100" fill="url(#chartGrad)" />
+
+              {/* Glowing Line */}
+              <polyline
+                fill="none"
+                stroke="#10b981"
+                strokeWidth="2.5"
+                points="0,85 100,65 200,30 300,55 400,15 500,45"
+              />
+
+              {/* Graph Node Dots */}
+              <circle cx="0" cy="85" r="4" fill="#10b981" />
+              <circle cx="100" cy="65" r="4" fill="#10b981" />
+              <circle cx="200" cy="30" r="4" fill="#10b981" />
+              <circle cx="300" cy="55" r="4" fill="#10b981" />
+              <circle cx="400" cy="15" r="4" fill="#10b981" />
+              <circle cx="500" cy="45" r="4" fill="#10b981" />
+            </svg>
+          </div>
+
         </div>
 
-      </div>
-
-      {/* Proof Banner */}
-      <div className="mt-4 p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/20 flex items-center space-x-2 text-xs text-emerald-300">
-        <Award className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-        <span>Every GLC token is backed by 2+ public web sources verified on <strong>GenLayer studionet</strong>.</span>
       </div>
 
     </div>

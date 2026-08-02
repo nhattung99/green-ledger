@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GreenLedger | Eco-Carbon Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;family=Public+Sans:wght@300;400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "inverse-surface": "#213145",
+                        "inverse-primary": "#bec6e0",
+                        "secondary-fixed": "#e0e3e5",
+                        "on-tertiary-container": "#059669",
+                        "on-surface-variant": "#45464d",
+                        "outline": "#76777d",
+                        "secondary": "#5c5f61",
+                        "tertiary": "#000000",
+                        "surface-bright": "#f8f9ff",
+                        "on-primary-container": "#10b981",
+                        "on-secondary-container": "#626567",
+                        "surface-tint": "#065f46",
+                        "on-tertiary-fixed-variant": "#064e3b",
+                        "tertiary-fixed-dim": "#a7f3d0",
+                        "primary-fixed-dim": "#6ee7b7",
+                        "outline-variant": "#c6c6cd",
+                        "tertiary-fixed": "#d1fae5",
+                        "on-primary-fixed": "#064e3b",
+                        "on-error": "#ffffff",
+                        "inverse-on-surface": "#eaf1ff",
+                        "secondary-fixed-dim": "#c4c7c9",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#d1fae5",
+                        "on-secondary-fixed-variant": "#444749",
+                        "surface-container-low": "#f0fdf4",
+                        "on-surface": "#064e3b",
+                        "surface-container": "#ecfdf5",
+                        "on-tertiary-fixed": "#022c22",
+                        "on-primary": "#ffffff",
+                        "on-secondary-fixed": "#191c1e",
+                        "background": "#f8fafc",
+                        "on-secondary": "#ffffff",
+                        "primary-fixed": "#d1fae5",
+                        "on-primary-fixed-variant": "#065f46",
+                        "secondary-container": "#e0e3e5",
+                        "primary": "#10b981",
+                        "surface-dim": "#d1fae5",
+                        "surface-container-lowest": "#ffffff",
+                        "surface": "#ffffff",
+                        "error-container": "#ffdad6",
+                        "surface-container-high": "#dcfce7",
+                        "primary-container": "#064e3b",
+                        "surface-variant": "#d1fae5",
+                        "on-background": "#0b1c30",
+                        "tertiary-container": "#022c22",
+                        "error": "#ba1a1a",
+                        "on-error-container": "#93000a"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "xl": "2.5rem",
+                        "lg": "1.5rem",
+                        "sm": "0.5rem",
+                        "md": "1rem",
+                        "ledger-line": "1px",
+                        "container-max": "1280px",
+                        "xs": "0.25rem"
+                    },
+                    "fontFamily": {
+                        "display-verdict": ["Noto Serif"],
+                        "utility-label": ["JetBrains Mono"],
+                        "headline-lg-mobile": ["Noto Serif"],
+                        "body-sm": ["Public Sans"],
+                        "body-md": ["Public Sans"],
+                        "headline-md": ["Noto Serif"],
+                        "headline-lg": ["Noto Serif"],
+                        "utility-code": ["JetBrains Mono"],
+                        "body-lg": ["Public Sans"]
+                    },
+                    "fontSize": {
+                        "display-verdict": ["48px", {"lineHeight": "1.1", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "utility-label": ["12px", {"lineHeight": "1", "fontWeight": "600"}],
+                        "headline-lg-mobile": ["24px", {"lineHeight": "1.2", "fontWeight": "600"}],
+                        "body-sm": ["14px", {"lineHeight": "1.4", "fontWeight": "400"}],
+                        "body-md": ["16px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                        "headline-md": ["24px", {"lineHeight": "1.3", "fontWeight": "600"}],
+                        "headline-lg": ["32px", {"lineHeight": "1.2", "fontWeight": "600"}],
+                        "utility-code": ["14px", {"lineHeight": "1.5", "fontWeight": "400"}],
+                        "body-lg": ["18px", {"lineHeight": "1.6", "fontWeight": "400"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .forensic-stamp {
+            font-family: 'Noto Serif', serif;
+            border-width: 3px;
+            display: inline-block;
+            padding: 4px 12px;
+            text-transform: uppercase;
+            font-weight: 900;
+            letter-spacing: 0.1em;
+            position: relative;
+            mix-blend-mode: multiply;
+        }
+        .stamp-positive {
+            color: #059669; /* Emerald 600 */
+            border-color: #059669;
+            transform: rotate(-3deg);
+        }
+        .ledger-row {
+            border-bottom: 1px solid rgba(6, 78, 59, 0.1);
+        }
+        .ledger-row:nth-child(even) {
+            background-color: rgba(6, 78, 59, 0.02);
+        }
+        .evidence-line {
+            stroke: #10b981;
+            stroke-width: 2px;
+            fill: none;
+        }
+        .evidence-area {
+            fill: url(#areaGradient);
+            opacity: 0.2;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+        .noise-texture {
+            background-image: url("https://www.transparenttextures.com/patterns/p6.png");
+            opacity: 0.05;
+            pointer-events: none;
+        }
+        .forest-banner {
+            background-image: linear-gradient(rgba(248, 250, 252, 0.85), rgba(248, 250, 252, 0.85)), url('https://lh3.googleusercontent.com/aida-public/AB6AXuBLrWYdUHh8yZ3VuicU8cGx4RKfvalVZXRtlkiRkpf1ZqyaEC_zd0tgq2jRFpDL0nbDnhMq7UGawRMn-_9El2zaJFA1sOX-JvGDoRE-A5RlcgsucGvwW6ngrwSy19qksXY7zPvOXvgm72h8LC1_F70gDYUmVsOQEtf7VSvELJtUBvbMSsZb2vQFahg4jqG6qNEUY-v52pVMK9QvTUdJimIvQ9jgq_n11V505Sx0Cng0hOZHMEYlp4MdUA');
+            background-size: cover;
+            background-position: center;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md min-h-screen">
+<!-- TopAppBar Component -->
+<header class="fixed top-0 left-0 right-0 z-50 bg-surface/90 backdrop-blur-md border-b border-outline-variant">
+<div class="flex justify-between items-center w-full px-lg py-md max-w-container-max mx-auto">
+<div class="font-display-verdict text-headline-md uppercase tracking-tight text-primary">
+            GreenLedger
+        </div>
+<div class="hidden md:flex items-center gap-xl font-utility-label text-utility-label">
+<span class="text-on-surface-variant">Auditor Status: <span class="text-primary">ACTIVE</span></span>
+<span class="text-on-surface-variant">Pool: <span class="text-primary">4.2M TCO2e</span></span>
+</div>
+<div class="flex items-center gap-md">
+<button class="p-sm hover:bg-surface-container-high transition-colors rounded-full text-primary">
+<span class="material-symbols-outlined" data-icon="account_balance_wallet">account_balance_wallet</span>
+</button>
+<button class="p-sm hover:bg-surface-container-high transition-colors rounded-full text-primary">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button class="p-sm hover:bg-surface-container-high transition-colors rounded-full text-primary">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+</div>
+</div>
+</header>
+<div class="flex pt-16 h-screen overflow-hidden">
+<!-- SideNavBar Component -->
+<nav class="hidden md:flex flex-col h-full w-64 bg-surface-container-low border-r border-outline-variant py-lg shrink-0">
+<div class="px-md mb-xl">
+<div class="flex items-center gap-md mb-sm">
+<div class="w-10 h-10 bg-primary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-on-primary" data-icon="shield">shield</span>
+</div>
+<div>
+<div class="font-utility-label text-utility-label uppercase tracking-widest text-on-surface">AUDITOR_0821</div>
+<div class="text-[10px] text-on-surface-variant font-utility-code uppercase">Eco-Protocol V2.1</div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-xs flex-1">
+<a class="px-md py-sm flex items-center gap-md text-on-surface-variant hover:bg-surface-container-high transition-all font-utility-label text-utility-label uppercase tracking-widest" href="#">
+<span class="material-symbols-outlined" data-icon="menu_book">menu_book</span> Master Ledger
+            </a>
+<a class="px-md py-sm flex items-center gap-md text-on-surface-variant hover:bg-surface-container-high transition-all font-utility-label text-utility-label uppercase tracking-widest" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span> Evidence Vault
+            </a>
+<a class="px-md py-sm flex items-center gap-md text-on-surface-variant hover:bg-surface-container-high transition-all font-utility-label text-utility-label uppercase tracking-widest" href="#">
+<span class="material-symbols-outlined" data-icon="hub">hub</span> Consensus Node
+            </a>
+<a class="px-md py-sm flex items-center gap-md text-on-surface-variant hover:bg-surface-container-high transition-all font-utility-label text-utility-label uppercase tracking-widest" href="#">
+<span class="material-symbols-outlined" data-icon="verified_user">verified_user</span> Verification Flow
+            </a>
+<!-- ACTIVE TAB -->
+<a class="px-md py-sm flex items-center gap-md bg-primary-container/20 text-primary border-l-4 border-primary transition-all font-utility-label text-utility-label uppercase tracking-widest" href="#">
+<span class="material-symbols-outlined" data-icon="history" style="font-variation-settings: 'FILL' 1;">history</span> Audit History
+            </a>
+</div>
+<div class="mt-auto px-md pt-md border-t border-outline-variant flex flex-col gap-xs">
+<button class="bg-primary hover:bg-primary-container text-on-primary py-md px-md text-utility-label font-utility-label uppercase tracking-widest mb-md transition-colors shadow-sm">
+                NEW AUDIT ENTRY
+            </button>
+<a class="py-xs flex items-center gap-sm text-on-surface-variant hover:text-primary text-utility-label font-utility-label uppercase transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="description">description</span> Documentation
+            </a>
+<a class="py-xs flex items-center gap-sm text-on-surface-variant hover:text-primary text-utility-label font-utility-label uppercase transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="contact_support">contact_support</span> Support
+            </a>
+</div>
+</nav>
+<!-- Main Content Canvas -->
+<main class="flex-1 overflow-y-auto p-lg md:p-xl bg-background forest-banner">
+<!-- Portfolio Hero / Balance Section -->
+<section class="max-w-6xl mx-auto mb-xl">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-lg items-end">
+<div class="md:col-span-2 border-b border-primary/30 pb-md">
+<span class="font-utility-label text-utility-label uppercase tracking-widest text-on-surface-variant mb-sm block">TOTAL VERIFIED BALANCE</span>
+<h1 class="font-display-verdict text-display-verdict flex items-baseline gap-md text-on-surface">
+                        128,450.00 <span class="font-utility-code text-headline-md tracking-tighter text-primary">TCO2e</span>
+</h1>
+</div>
+<div class="flex flex-col gap-sm md:items-end">
+<div class="forensic-stamp stamp-positive text-sm">
+                        CERTIFIED GENUINE
+                    </div>
+<p class="text-xs font-utility-code text-on-surface-variant text-right">
+                        Last reconciliation: 2023.10.24-08:42:11_UTC
+                    </p>
+</div>
+</div>
+</section>
+<!-- Verification Visualization (Evidence Linkage Pattern - UPDATED TO GREEN AREA) -->
+<section class="max-w-6xl mx-auto mb-xl">
+<div class="h-48 border border-outline-variant bg-surface/80 backdrop-blur-sm relative overflow-hidden flex items-center justify-center">
+<div class="absolute inset-0 noise-texture"></div>
+<svg class="absolute inset-0 w-full h-full pointer-events-none opacity-60">
+<defs>
+<lineargradient id="areaGradient" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" style="stop-color:#10b981;stop-opacity:1"></stop>
+<stop offset="100%" style="stop-color:#10b981;stop-opacity:0"></stop>
+</lineargradient>
+</defs>
+<!-- Area Path -->
+<path class="evidence-area" d="M 0 180 L 0 150 L 50 150 L 250 80 L 450 120 L 650 40 L 850 100 L 1050 60 L 1300 40 L 1300 180 Z"></path>
+<!-- Line Path -->
+<path class="evidence-line" d="M 50 150 L 250 80 L 450 120 L 650 40 L 850 100 L 1050 60"></path>
+<circle cx="50" cy="150" fill="#10b981" r="5"></circle>
+<circle cx="250" cy="80" fill="#10b981" r="5"></circle>
+<circle cx="450" cy="120" fill="#10b981" r="5"></circle>
+<circle cx="650" cy="40" fill="#10b981" r="5"></circle>
+<circle cx="850" cy="100" fill="#10b981" r="5"></circle>
+<circle cx="1050" cy="60" fill="#10b981" r="5"></circle>
+</svg>
+<div class="relative z-10 text-center">
+<span class="font-utility-label text-utility-label uppercase tracking-widest text-primary font-bold">BIOMASS SEQUESTRATION GROWTH</span>
+<p class="text-xs font-utility-code mt-xs text-on-surface">Active Sat-Nodes: 12 | Precision: 99.98%</p>
+</div>
+</div>
+</section>
+<!-- Portfolio Table (The Ledger) -->
+<section class="max-w-6xl mx-auto bg-surface border border-outline-variant shadow-lg">
+<div class="p-md border-b border-outline-variant flex justify-between items-center bg-surface-container">
+<h2 class="font-utility-label text-utility-label uppercase tracking-widest text-on-surface">Verified TCO2e Certificates</h2>
+<div class="flex gap-md">
+<button class="font-utility-label text-[10px] border border-outline-variant px-sm py-1 hover:bg-primary-container/10 text-on-surface-variant">FILTER: ALL</button>
+<button class="font-utility-label text-[10px] border border-outline-variant px-sm py-1 hover:bg-primary-container/10 text-on-surface-variant">SORT: DATE_DESC</button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead class="bg-surface-container-low">
+<tr>
+<th class="px-md py-sm font-utility-label text-utility-label border-b border-outline-variant text-on-surface-variant">ASSET_ID</th>
+<th class="px-md py-sm font-utility-label text-utility-label border-b border-outline-variant text-on-surface-variant">ORIGIN_SOURCE</th>
+<th class="px-md py-sm font-utility-label text-utility-label border-b border-outline-variant text-on-surface-variant">MINT_DATE</th>
+<th class="px-md py-sm font-utility-label text-utility-label border-b border-outline-variant text-on-surface-variant">QUANTITY</th>
+<th class="px-md py-sm font-utility-label text-utility-label border-b border-outline-variant text-center text-on-surface-variant">STATUS</th>
+<th class="px-md py-sm font-utility-label text-utility-label border-b border-outline-variant text-right text-on-surface-variant">ACTIONS</th>
+</tr>
+</thead>
+<tbody class="font-utility-code text-sm">
+<!-- Certificate Row 1 -->
+<tr class="ledger-row hover:bg-primary/5 transition-colors group">
+<td class="px-md py-md">#TXN-8821-AMZ</td>
+<td class="px-md py-md">
+<div class="flex items-center gap-sm">
+<div class="w-8 h-8 overflow-hidden rounded-sm border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Satellite imagery showing a lush green rainforest canopy from directly above, high contrast colors, clinical scientific observation style, sharp details of forest density, light mode lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAX1U8xmAoCQ3ShRceDEVmMDgw3CAHhM2sX4tg8gdgYIAmTrvhsf-aZud8bBcf3vVaeZKjx0BWAkWRii0PJnJbxAKtGCHoaxUYhNb2Dx2k5hSaRyKRczMRvA0qcpb-AD0mClnwmXPMIdyLZpAKOCoSO99QqbdN3xMUl0wobn03isiTYqQH6q5-UnKFW3hHhOdyqT7Nf0Zj_XMKipfFGZPVGfkjJQvYmyIfdmJfmHTzqhy9g4M3sVhCG7A"/>
+</div>
+<span>Amazon Basin [Area 42]</span>
+</div>
+</td>
+<td class="px-md py-md">2023-OCT-24</td>
+<td class="px-md py-md font-bold text-primary">1,250.00</td>
+<td class="px-md py-md text-center">
+<div class="forensic-stamp stamp-positive text-[8px] py-1 px-2 border-2">VERIFIED</div>
+</td>
+<td class="px-md py-md text-right">
+<button class="bg-primary hover:bg-on-primary-container text-on-primary px-sm py-1 font-utility-label text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-all">
+                                EXPORT AUDIT LOG
+                            </button>
+</td>
+</tr>
+<!-- Certificate Row 2 -->
+<tr class="ledger-row hover:bg-primary/5 transition-colors group">
+<td class="px-md py-md">#TXN-7712-SCR</td>
+<td class="px-md py-md">
+<div class="flex items-center gap-sm">
+<div class="w-8 h-8 overflow-hidden rounded-sm border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Macro photography of soil texture in a reforestation project, earthy tones, technical scientific documentation style, clinical bright lighting, extreme detail on organic matter." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCvaTgGA_kvkH3lCQdajBzIxnRqeDvUrFlO_TUpCDbN7fLXQPnizjvWBQf7k4SvJTZkj4qNzi_9vmOf3ym-wa57J5PDLXLivnYqJvShm7sF0nm_je9nvjM4qv6qVvgJ4qot0W9C9O61U5wy9wt2T8dUwhvqOLfG3CxsGbd1ZdyyQ-oxSKCmA58QdbGy-LFe2g20kakAeXBFsoSWOUDOFaNLt8dE-utQ9xzThpEN3xJaDw4CKKqtxn3LfA"/>
+</div>
+<span>Scandinavia Carbon Sink</span>
+</div>
+</td>
+<td class="px-md py-md">2023-OCT-19</td>
+<td class="px-md py-md font-bold text-primary">8,400.00</td>
+<td class="px-md py-md text-center">
+<div class="forensic-stamp stamp-positive text-[8px] py-1 px-2 border-2">VERIFIED</div>
+</td>
+<td class="px-md py-md text-right">
+<button class="bg-primary hover:bg-on-primary-container text-on-primary px-sm py-1 font-utility-label text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-all">
+                                EXPORT AUDIT LOG
+                            </button>
+</td>
+</tr>
+<!-- Certificate Row 3 -->
+<tr class="ledger-row hover:bg-primary/5 transition-colors group">
+<td class="px-md py-md">#TXN-9901-MNG</td>
+<td class="px-md py-md">
+<div class="flex items-center gap-sm">
+<div class="w-8 h-8 overflow-hidden rounded-sm border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Satellite thermal scan of a coastal mangrove ecosystem, vibrant blue and teal water contrast with dark land, data-driven visualization aesthetic, scientific survey style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBr6Bh-Y2QzNMxwgdqh2PNuxFiJewoM52J7vkmSLehudPHg4g0FBmAk6IhvYwZEWmEReJwzid6AXjqPnwX05G5elN7DDUVwRDYMhECKZDqQFCG8Dr5GrZpP7-PKd9P0SolEuArSIa912N-gVOwFvwx5pwafE-QjlgX4E-pwr-QBb2pszlX5IUtkh4_xvuawoP0vVFpyCzeYr7C5DywJHj3EwLAt4XJZJ4bHOnQevNgoSHt_KMfkwbn_YQ"/>
+</div>
+<span>Mangrove Blue Carbon</span>
+</div>
+</td>
+<td class="px-md py-md">2023-OCT-02</td>
+<td class="px-md py-md font-bold text-primary">12,110.00</td>
+<td class="px-md py-md text-center">
+<div class="forensic-stamp stamp-positive text-[8px] py-1 px-2 border-2">VERIFIED</div>
+</td>
+<td class="px-md py-md text-right">
+<button class="bg-primary hover:bg-on-primary-container text-on-primary px-sm py-1 font-utility-label text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-all">
+                                EXPORT AUDIT LOG
+                            </button>
+</td>
+</tr>
+<!-- Certificate Row 4 -->
+<tr class="ledger-row hover:bg-primary/5 transition-colors group">
+<td class="px-md py-md">#TXN-1055-SOL</td>
+<td class="px-md py-md">
+<div class="flex items-center gap-sm">
+<div class="w-8 h-8 overflow-hidden rounded-sm border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Top down grid of a massive solar farm in a desert landscape, industrial brutalist architecture style, high contrast morning light, clinical documentation feel." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB1GoHySjvDiRSqhC2Eqdb2OT6JbXTOfGK6bNkqCTWF6d0hugDup6tJMAUgoKFdPH8Ym_E12YZJD9BzDltMQbqcukqQYST-sg9rb19NeH1cDiLg4ixSiIMKHzlpyRLIpcZqhJoM8vHLecpWfp9bnjj36ShTcdtj8QHo2jSqTWhsVhKAU5ly9_4KpFzlftd80vZa88fmpMA4JvAJsO3tboRlQECpRtfUvLR-Y8Mjgtvjub2Mgsj6mu4oxw"/>
+</div>
+<span>Solar Offset V-Chain</span>
+</div>
+</td>
+<td class="px-md py-md">2023-SEP-28</td>
+<td class="px-md py-md font-bold text-primary">45,000.00</td>
+<td class="px-md py-md text-center">
+<div class="forensic-stamp stamp-positive text-[8px] py-1 px-2 border-2">VERIFIED</div>
+</td>
+<td class="px-md py-md text-right">
+<button class="bg-primary hover:bg-on-primary-container text-on-primary px-sm py-1 font-utility-label text-[10px] uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-all">
+                                EXPORT AUDIT LOG
+                            </button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="p-sm bg-surface-container-low border-t border-outline-variant flex justify-between items-center px-md">
+<span class="text-[10px] font-utility-code uppercase text-on-surface-variant">Showing 4 of 1,244 Verified Assets</span>
+<div class="flex gap-sm">
+<button class="w-6 h-6 border border-outline-variant flex items-center justify-center hover:bg-primary/10 transition-colors"><span class="material-symbols-outlined text-xs text-primary" data-icon="chevron_left">chevron_left</span></button>
+<button class="w-6 h-6 border border-primary flex items-center justify-center bg-primary text-on-primary text-[10px] font-utility-code shadow-sm">1</button>
+<button class="w-6 h-6 border border-outline-variant flex items-center justify-center hover:bg-primary/10 text-[10px] font-utility-code text-on-surface-variant transition-colors">2</button>
+<button class="w-6 h-6 border border-outline-variant flex items-center justify-center hover:bg-primary/10 text-[10px] font-utility-code text-on-surface-variant transition-colors">3</button>
+<button class="w-6 h-6 border border-outline-variant flex items-center justify-center hover:bg-primary/10 transition-colors"><span class="material-symbols-outlined text-xs text-primary" data-icon="chevron_right">chevron_right</span></button>
+</div>
+</div>
+</section>
+<!-- Bottom Note -->
+<footer class="max-w-6xl mx-auto mt-lg text-center pb-24 md:pb-8">
+<p class="text-xs font-utility-code text-on-surface-variant/70">
+                All assets displayed are cryptographically linked to the GreenLedger Consensus Network. Forensic verification is conducted via satellite telemetry and on-site IoT sensors. Environmental precision maintained at 99.98% delta-variance.
+            </p>
+</footer>
+</main>
+</div>
+<!-- Mobile Navigation Shell (Responsive Pivot) -->
+<nav class="md:hidden fixed bottom-0 left-0 right-0 bg-surface/90 backdrop-blur-md border-t border-outline-variant h-16 flex items-center justify-around z-50">
+<button class="flex flex-col items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="menu_book">menu_book</span>
+<span class="text-[8px] font-utility-label">LEDGER</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span class="text-[8px] font-utility-label">VAULT</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-primary">
+<span class="material-symbols-outlined" data-icon="history" style="font-variation-settings: 'FILL' 1;">history</span>
+<span class="text-[8px] font-utility-label font-bold">HISTORY</span>
+</button>
+<button class="flex flex-col items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+<span class="text-[8px] font-utility-label">ACCOUNT</span>
+</button>
+</nav>
+<script>
+    // Micro-interactions for table rows
+    document.querySelectorAll('.ledger-row').forEach(row => {
+        row.addEventListener('mouseenter', () => {
+            row.style.cursor = 'pointer';
+        });
+    });
+
+    // Simple export audit log interaction
+    document.querySelectorAll('button').forEach(btn => {
+        if(btn.innerText.includes('EXPORT AUDIT LOG')) {
+            btn.addEventListener('click', (e) => {
+                const rowId = e.target.closest('tr').cells[0].innerText;
+                alert(`Forensic Audit Log initiated for ${rowId}. Generating cryptographically signed PDF with satellite overlay...`);
+            });
+        }
+    });
+</script>
+</body></html>
