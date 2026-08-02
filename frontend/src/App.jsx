@@ -41,7 +41,7 @@ export default function App() {
       setSuccessMessage(`Connected wallet on studionet: ${userAddress.slice(0, 6)}...${userAddress.slice(-4)}`);
     } catch (err) {
       setErrorMessage(err.message || 'Failed to connect MetaMask wallet.');
-    } finally {
+    } fontally {
       setIsConnecting(false);
     }
   };
@@ -60,7 +60,7 @@ export default function App() {
           args: [
             batchData.batchId,
             batchData.projectName,
-            batchData.claimedCo2Mass,
+            BigInt(batchData.claimedCo2Mass),
             batchData.certUrl,
             batchData.reportUrl,
           ],
@@ -104,13 +104,13 @@ export default function App() {
         const txHash = await client.writeContract({
           address: GREENLEDGER_CONTRACT_ADDRESS,
           functionName: 'mint',
-          args: [walletAddress, batchId, amount],
+          args: [walletAddress, batchId, BigInt(amount)],
         });
-        setTokenBalance((prev) => prev + amount);
+        setTokenBalance((prev) => prev + Number(amount));
         setSuccessMessage(`Successfully minted ${amount} GLC Tokens! Tx Hash: ${txHash}`);
       } else {
         await new Promise((res) => setTimeout(res, 1500));
-        setTokenBalance((prev) => prev + amount);
+        setTokenBalance((prev) => prev + Number(amount));
         setSuccessMessage(`Successfully minted ${amount} GreenLedger Credit Tokens (GLC)!`);
       }
     } catch (err) {
