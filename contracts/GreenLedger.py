@@ -4,18 +4,21 @@ import json
 
 class Contract(gl.Contract):
     """
-    VerificationRegistry Intelligent Contract for GreenLedger.
+    GreenLedger Unified Intelligent Contract for GenLayer studionet.
     
-    Verifies ESG carbon credit batch issuance claims by fetching multi-source web evidence
-    via `gl.nondet.web.render` and cross-evaluating consensus via `gl.nondet.exec_prompt`.
+    Combines AI-powered multi-source web cross-verification (gl.nondet.web.render & gl.nondet.exec_prompt)
+    with carbon credit token minting and balance tracking in a single deployable contract.
     """
-    
-    batches: TreeMap[str, str]           # batch_id -> json string of batch details & AI result
+
+    batches: TreeMap[str, str]           # batch_id -> json string of metadata & AI verdict
     verified_statuses: TreeMap[str, str] # batch_id -> "APPROVE" | "REJECT" | "NEEDS_MORE_EVIDENCE"
+    minted_batches: TreeMap[str, bool]   # batch_id -> bool
+    balances: TreeMap[Address, bigint]   # wallet address -> token balance
     batch_ids: DynArray[str]
+    owner: Address
 
     def __init__(self):
-        pass
+        self.owner = gl.message.sender
 
     @gl.public.write
     def submit_batch(self, batch_id: str, project_name: str, claimed_co2_mass: int, cert_url: str, report_url: str) -> str:
@@ -26,7 +29,7 @@ class Contract(gl.Contract):
         if claimed_co2_mass <= 0:
             raise gl.vm.UserError("Claimed CO2 mass must be greater than zero.")
         if claimed_co2_mass > 1_000_000:
-            raise gl.vm.UserError("Claimed CO2 mass exceeds the single batch limit of 1,000,000 tonnes.")
+            raise gl.vm.UserError("Claimed CO2 mass exceeds single batch limit of 1,000,000 tonnes.")
         if not cert_url or not report_url:
             raise gl.vm.UserError("Both primary certification URL and independent report URL are required.")
 
@@ -35,7 +38,6 @@ class Contract(gl.Contract):
         if current_status == "APPROVE":
             raise gl.vm.UserError(f"Batch {batch_id} is already approved and finalized.")
 
-        # Nondet leader and validator functions
         def leader_fn() -> dict:
             # 1. Web Source 1 Fetch
             web1_content = ""
@@ -96,8 +98,6 @@ class Contract(gl.Contract):
 
             try:
                 ai_res_str = gl.nondet.exec_prompt(prompt)
-                
-                # Edge Case 3: Handle malformed JSON / Markdown wrappers
                 cleaned = str(ai_res_str).strip()
                 if cleaned.startswith("```"):
                     lines = cleaned.split("\n")
@@ -106,7 +106,7 @@ class Contract(gl.Contract):
                     if lines and lines[-1].startswith("```"):
                         lines = lines[:-1]
                     cleaned = "\n".join(lines).strip()
-                
+
                 parsed = json.loads(cleaned)
                 verdict = str(parsed.get("verdict", "NEEDS_MORE_EVIDENCE")).upper()
                 if verdict not in ["APPROVE", "REJECT", "NEEDS_MORE_EVIDENCE"]:
@@ -138,10 +138,8 @@ class Contract(gl.Contract):
             if not isinstance(leaders_res, gl.vm.Return):
                 return False
             my_res = leader_fn()
-            # Compare verdict field strictly for consensus
             return my_res["verdict"] == leaders_res.calldata["verdict"]
 
-        # Run non-deterministic consensus execution
         eval_result = gl.vm.run_nondet(leader_fn, validator_fn)
 
         verdict = str(eval_result["verdict"])
@@ -169,7 +167,7 @@ class Contract(gl.Contract):
     @gl.public.write
     def re_verify_batch(self, batch_id: str, new_cert_url: str, new_report_url: str) -> str:
         """
-        Allows an issuer to re-submit updated evidence for a batch that was REJECTED or NEEDS_MORE_EVIDENCE.
+        Allows re-submitting updated evidence for a REJECTED or NEEDS_MORE_EVIDENCE batch.
         """
         batch_key = str(batch_id)
         if batch_key not in self.batches:
@@ -186,6 +184,30 @@ class Contract(gl.Contract):
 
         return self.submit_batch(batch_key, project_name, claimed_co2_mass, new_cert_url, new_report_url)
 
+    @gl.public.write
+    def mint(self, to: Address, batch_id: str, amount: int) -> bool:
+        """
+        Mints carbon credit tokens to specified address if the batch has been APPROVED by AI consensus.
+        """
+        if amount <= 0:
+            raise gl.vm.UserError("Mint amount must be greater than zero.")
+
+        batch_key = str(batch_id)
+
+        # Edge Case: Double-mint check
+        if self.minted_batches.get(batch_key, False):
+            raise gl.vm.UserError(f"Batch {batch_id} tokens have already been minted.")
+
+        status = self.verified_statuses.get(batch_key, "")
+        if status != "APPROVE":
+            raise gl.vm.UserError(f"Batch {batch_id} is NOT approved. Current verdict: '{status}'. Mint denied.")
+
+        current_bal = self.balances.get(to, bigint(0))
+        self.balances[to] = current_bal + bigint(amount)
+        self.minted_batches[batch_key] = True
+
+        return True
+
     @gl.public.view
     def get_batch(self, batch_id: str) -> str:
         """
@@ -199,11 +221,25 @@ class Contract(gl.Contract):
     @gl.public.view
     def is_approved(self, batch_id: str) -> bool:
         """
-        Cross-contract helper method returning True if verdict is APPROVE.
+        Helper method returning True if verdict is APPROVE.
         """
         batch_key = str(batch_id)
         status = self.verified_statuses.get(batch_key, "")
         return status == "APPROVE"
+
+    @gl.public.view
+    def balance_of(self, account: Address) -> bigint:
+        """
+        Returns credit token balance of account.
+        """
+        return self.balances.get(account, bigint(0))
+
+    @gl.public.view
+    def is_batch_minted(self, batch_id: str) -> bool:
+        """
+        Checks if batch tokens have already been minted.
+        """
+        return self.minted_batches.get(str(batch_id), False)
 
     @gl.public.view
     def get_batch_count(self) -> int:

@@ -5,12 +5,11 @@ import VerdictCard from './components/VerdictCard.jsx';
 import TokenPortfolio from './components/TokenPortfolio.jsx';
 import BatchHistory from './components/BatchHistory.jsx';
 import {
-  VERIFICATION_REGISTRY_ADDRESS,
-  CREDIT_TOKEN_ADDRESS,
+  GREENLEDGER_CONTRACT_ADDRESS,
   connectMetaMaskNetwork,
   getGenLayerClient,
 } from './config/genlayerConfig.js';
-import { Shield, Sparkles, AlertCircle, ExternalLink, Leaf, CheckCircle2 } from 'lucide-react';
+import { Shield, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export default function App() {
   const [walletAddress, setWalletAddress] = useState(null);
@@ -23,7 +22,6 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
 
-  // Auto-clear notifications
   useEffect(() => {
     if (errorMessage || successMessage) {
       const timer = setTimeout(() => {
@@ -34,7 +32,6 @@ export default function App() {
     }
   }, [errorMessage, successMessage]);
 
-  // Connect MetaMask handler
   const handleConnectWallet = async () => {
     setIsConnecting(true);
     setErrorMessage(null);
@@ -49,18 +46,16 @@ export default function App() {
     }
   };
 
-  // Submit Batch Claim Handler
   const handleSubmitBatch = async (batchData) => {
     setErrorMessage(null);
     setSuccessMessage(null);
     setIsSubmitting(true);
 
     try {
-      if (VERIFICATION_REGISTRY_ADDRESS && VERIFICATION_REGISTRY_ADDRESS !== '0x0000000000000000000000000000000000000000') {
-        // Execute real GenLayer transaction via genlayer-js
+      if (GREENLEDGER_CONTRACT_ADDRESS && GREENLEDGER_CONTRACT_ADDRESS !== '0x0000000000000000000000000000000000000000') {
         const client = getGenLayerClient(walletAddress || '0x0000000000000000000000000000000000000000');
         const txHash = await client.writeContract({
-          address: VERIFICATION_REGISTRY_ADDRESS,
+          address: GREENLEDGER_CONTRACT_ADDRESS,
           functionName: 'submit_batch',
           args: [
             batchData.batchId,
@@ -72,7 +67,6 @@ export default function App() {
         });
         setSuccessMessage(`Consensus reached! Tx Hash: ${txHash}`);
       } else {
-        // Interactive simulation mode before manual contract deployment
         await new Promise((res) => setTimeout(res, 2500));
         
         const simulatedVerdict = batchData.claimedCo2Mass > 0 ? 'APPROVE' : 'REJECT';
@@ -99,17 +93,16 @@ export default function App() {
     }
   };
 
-  // Mint Tokens Handler
   const handleMintTokens = async (batchId, amount) => {
     setIsMinting(true);
     setErrorMessage(null);
     setSuccessMessage(null);
 
     try {
-      if (CREDIT_TOKEN_ADDRESS && CREDIT_TOKEN_ADDRESS !== '0x0000000000000000000000000000000000000000') {
+      if (GREENLEDGER_CONTRACT_ADDRESS && GREENLEDGER_CONTRACT_ADDRESS !== '0x0000000000000000000000000000000000000000') {
         const client = getGenLayerClient(walletAddress);
         const txHash = await client.writeContract({
-          address: CREDIT_TOKEN_ADDRESS,
+          address: GREENLEDGER_CONTRACT_ADDRESS,
           functionName: 'mint',
           args: [walletAddress, batchId, amount],
         });
@@ -129,18 +122,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 bg-radial-gradient text-slate-100 flex flex-col font-sans">
-      
-      {/* Navbar */}
       <Navbar
         walletAddress={walletAddress}
         isConnecting={isConnecting}
         onConnectWallet={handleConnectWallet}
       />
 
-      {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        
-        {/* Banner Hero Pitch */}
         <section className="relative glass-panel rounded-3xl p-8 border border-emerald-500/20 overflow-hidden shadow-2xl">
           <div className="absolute top-0 right-0 -mt-10 -mr-10 w-96 h-96 bg-gradient-to-br from-emerald-500/10 to-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
           
@@ -160,7 +148,6 @@ export default function App() {
           </div>
         </section>
 
-        {/* Notifications */}
         {errorMessage && (
           <div className="p-4 rounded-xl bg-rose-950/80 border border-rose-500/40 text-rose-300 text-sm flex items-center space-x-3 shadow-lg">
             <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-400" />
@@ -175,10 +162,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Grid Layout: Form & Portfolio */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
-          {/* Left Column: Form & Active Verdict (7 Cols) */}
           <div className="lg:col-span-7 space-y-8">
             <IssuerForm
               onSubmitBatch={handleSubmitBatch}
@@ -194,7 +178,6 @@ export default function App() {
             )}
           </div>
 
-          {/* Right Column: Portfolio & History (5 Cols) */}
           <div className="lg:col-span-5 space-y-8">
             <TokenPortfolio
               tokenBalance={tokenBalance}
@@ -210,12 +193,9 @@ export default function App() {
               }}
             />
           </div>
-
         </div>
-
       </main>
 
-      {/* Footer */}
       <footer className="glass-panel border-t border-slate-800/80 py-6 text-center text-xs text-slate-500 mt-12">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>© 2026 GreenLedger — Powered by GenLayer Intelligent Contracts on <strong>studionet</strong>.</p>
@@ -230,7 +210,6 @@ export default function App() {
           </div>
         </div>
       </footer>
-
     </div>
   );
 }

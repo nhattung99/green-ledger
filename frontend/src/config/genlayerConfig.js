@@ -1,9 +1,8 @@
 import { createClient } from 'genlayer-js';
 import { studionet } from 'genlayer-js/chains';
 
-// Read contract addresses from Vite env variables
-export const VERIFICATION_REGISTRY_ADDRESS = import.meta.env.VITE_VERIFICATION_REGISTRY_ADDRESS || '0x0000000000000000000000000000000000000000';
-export const CREDIT_TOKEN_ADDRESS = import.meta.env.VITE_CREDIT_TOKEN_ADDRESS || '0x0000000000000000000000000000000000000000';
+// Single GreenLedger Unified Contract Address
+export const GREENLEDGER_CONTRACT_ADDRESS = import.meta.env.VITE_GREENLEDGER_CONTRACT_ADDRESS || '0x0000000000000000000000000000000000000000';
 
 export const STUDIONET_CHAIN = studionet;
 
@@ -36,7 +35,6 @@ export async function connectMetaMaskNetwork() {
       params: [{ chainId: targetChainIdHex }],
     });
   } catch (switchError) {
-    // Code 4902 means the chain has not been added to MetaMask
     if (switchError.code === 4902) {
       try {
         await window.ethereum.request({

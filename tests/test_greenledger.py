@@ -1,4 +1,4 @@
-# gltest test suite for GreenLedger Intelligent Contracts
+# gltest test suite for GreenLedger Unified Intelligent Contract
 # Run with: gltest tests/test_greenledger.py --network studionet (or localnet)
 
 import json
@@ -8,13 +8,8 @@ def test_happy_path_verification_and_mint(gltest):
     """
     Test 1: Happy path verification with 2 valid web sources + high confidence LLM approval.
     """
-    # 1. Deploy VerificationRegistry
-    registry = gltest.deploy_contract("contracts/VerificationRegistry.py")
-    token = gltest.deploy_contract("contracts/CreditToken.py")
-    
-    token.write.set_registry_address(registry.address)
+    contract = gltest.deploy_contract("contracts/GreenLedger.py")
 
-    # Mock web render and LLM prompt responses before non-det calls
     mock_cert_text = "Verra Certificate ID 9821: Solar Energy Project Alpha, 500 tonnes CO2 offset verified."
     mock_report_text = "Government Environmental Audit Report: Project Alpha successfully retired 500 tonnes CO2."
     
@@ -25,7 +20,6 @@ def test_happy_path_verification_and_mint(gltest):
         "sources_checked": ["https://cert.verra.org/9821", "https://gov.audit.report/alpha"]
     })
 
-    # Rule 8: Install mocks before running nondet transaction
     gltest.sim_installMocks({
         "web.render": {
             "https://cert.verra.org/9821": mock_cert_text,
@@ -35,7 +29,7 @@ def test_happy_path_verification_and_mint(gltest):
     })
 
     batch_id = "BATCH-2026-001"
-    verdict = registry.write.submit_batch(
+    verdict = contract.write.submit_batch(
         batch_id,
         "Solar Energy Project Alpha",
         500,
@@ -44,22 +38,21 @@ def test_happy_path_verification_and_mint(gltest):
     )
 
     assert verdict == "APPROVE"
-    assert registry.view.is_approved(batch_id) is True
+    assert contract.view.is_approved(batch_id) is True
 
     # Mint carbon credit token
-    mint_res = token.write.mint(gltest.accounts[0], batch_id, 500)
+    mint_res = contract.write.mint(gltest.accounts[0], batch_id, 500)
     assert mint_res is True
-    assert token.view.balance_of(gltest.accounts[0]) == 500
-    assert token.view.is_batch_minted(batch_id) is True
+    assert contract.view.balance_of(gltest.accounts[0]) == 500
+    assert contract.view.is_batch_minted(batch_id) is True
 
 
 def test_edge_case_single_source_escalation(gltest):
     """
     Test 2: Edge Case - Less than 2 valid web sources automatically escalates to NEEDS_MORE_EVIDENCE.
     """
-    registry = gltest.deploy_contract("contracts/VerificationRegistry.py")
+    contract = gltest.deploy_contract("contracts/GreenLedger.py")
 
-    # Mock 1 working source and 1 failing/empty source
     gltest.sim_installMocks({
         "web.render": {
             "https://valid-source.com": "Some text content here...",
@@ -68,7 +61,7 @@ def test_edge_case_single_source_escalation(gltest):
     })
 
     batch_id = "BATCH-2026-FAIL1"
-    verdict = registry.write.submit_batch(
+    verdict = contract.write.submit_batch(
         batch_id,
         "Project Beta",
         100,
@@ -77,14 +70,14 @@ def test_edge_case_single_source_escalation(gltest):
     )
 
     assert verdict == "NEEDS_MORE_EVIDENCE"
-    assert registry.view.is_approved(batch_id) is False
+    assert contract.view.is_approved(batch_id) is False
 
 
 def test_edge_case_low_confidence_escalation(gltest):
     """
     Test 3: Edge Case - LLM confidence score < 70% automatically escalates to NEEDS_MORE_EVIDENCE.
     """
-    registry = gltest.deploy_contract("contracts/VerificationRegistry.py")
+    contract = gltest.deploy_contract("contracts/GreenLedger.py")
 
     mock_llm_low_conf = json.dumps({
         "verdict": "APPROVE",
@@ -102,7 +95,7 @@ def test_edge_case_low_confidence_escalation(gltest):
     })
 
     batch_id = "BATCH-2026-LOWCONF"
-    verdict = registry.write.submit_batch(
+    verdict = contract.write.submit_batch(
         batch_id,
         "Project Gamma",
         200,
@@ -117,9 +110,7 @@ def test_edge_case_double_mint_prevention(gltest):
     """
     Test 4: Edge Case - Double minting an already minted batch raises UserError.
     """
-    registry = gltest.deploy_contract("contracts/VerificationRegistry.py")
-    token = gltest.deploy_contract("contracts/CreditToken.py")
-    token.write.set_registry_address(registry.address)
+    contract = gltest.deploy_contract("contracts/GreenLedger.py")
 
     gltest.sim_installMocks({
         "web.render": {
@@ -130,21 +121,21 @@ def test_edge_case_double_mint_prevention(gltest):
     })
 
     batch_id = "BATCH-DOUBLE"
-    registry.write.submit_batch(batch_id, "Project Delta", 300, "https://s1.org", "https://s2.org")
+    contract.write.submit_batch(batch_id, "Project Delta", 300, "https://s1.org", "https://s2.org")
 
     # First mint succeeds
-    token.write.mint(gltest.accounts[0], batch_id, 300)
+    contract.write.mint(gltest.accounts[0], batch_id, 300)
 
     # Second mint raises UserError
     with pytest.raises(Exception):
-        token.write.mint(gltest.accounts[0], batch_id, 300)
+        contract.write.mint(gltest.accounts[0], batch_id, 300)
 
 
 def test_edge_case_zero_co2_mass(gltest):
     """
     Test 5: Edge Case - Submitting 0 CO2 mass raises UserError.
     """
-    registry = gltest.deploy_contract("contracts/VerificationRegistry.py")
+    contract = gltest.deploy_contract("contracts/GreenLedger.py")
 
     with pytest.raises(Exception):
-        registry.write.submit_batch("BATCH-ZERO", "Project Epsilon", 0, "https://s1.org", "https://s2.org")
+        contract.write.submit_batch("BATCH-ZERO", "Project Epsilon", 0, "https://s1.org", "https://s2.org")
