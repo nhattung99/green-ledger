@@ -9,7 +9,6 @@ const RPC_ENDPOINTS = [
   'https://studio.genlayer.com/api',
 ];
 
-// Define studionet configuration with fallback RPC list
 export const studionet = {
   ...simulator,
   id: simulator?.id || 61718,
@@ -39,61 +38,98 @@ export function getGenLayerClient() {
   });
 }
 
-/**
- * Encodes GenLayer calldata for Intelligent Contract methods.
- */
+// Official GenLayer RLP Calldata Encoder
+const BITS_IN_TYPE = 3;
+const TYPE_SPECIAL = 0;
+const TYPE_PINT = 1;
+const TYPE_NINT = 2;
+const TYPE_BYTES = 3;
+const TYPE_STR = 4;
+const TYPE_ARR = 5;
+const TYPE_MAP = 6;
+const SPECIAL_NULL = 0 << BITS_IN_TYPE | TYPE_SPECIAL;
+const SPECIAL_FALSE = 1 << BITS_IN_TYPE | TYPE_SPECIAL;
+const SPECIAL_TRUE = 2 << BITS_IN_TYPE | TYPE_SPECIAL;
+
+function writeNum(to, data) {
+  if (data === 0n) { to.push(0); return; }
+  while (data > 0) {
+    let cur = Number(data & 0x7fn);
+    data >>= 7n;
+    if (data > 0) cur |= 128;
+    to.push(cur);
+  }
+}
+
+function encodeNumWithType(to, data, type) {
+  const res = (data << BigInt(BITS_IN_TYPE)) | BigInt(type);
+  writeNum(to, res);
+}
+
+function encodeNum(to, data) {
+  if (data >= 0n) {
+    encodeNumWithType(to, data, TYPE_PINT);
+  } else {
+    encodeNumWithType(to, -data - 1n, TYPE_NINT);
+  }
+}
+
+function compareString(l, r) {
+  for (let i = 0; i < l.length && i < r.length; i++) {
+    const cur = l.charCodeAt(i) - r.charCodeAt(i);
+    if (cur !== 0) return cur;
+  }
+  return l.length - r.length;
+}
+
+function encodeMap(to, arr) {
+  const newEntries = Array.from(arr, ([k, v]) => [
+    Array.from(k, (x) => x.codePointAt(0)),
+    new TextEncoder().encode(k),
+    v
+  ]);
+  newEntries.sort((v1, v2) => compareString(String.fromCharCode(...v1[0]), String.fromCharCode(...v2[0])));
+  encodeNumWithType(to, BigInt(newEntries.length), TYPE_MAP);
+  for (const [_k, k, v] of newEntries) {
+    writeNum(to, BigInt(k.length));
+    for (const c of k) to.push(c);
+    encodeImpl(to, v);
+  }
+}
+
+function encodeImpl(to, data) {
+  if (data === null || data === undefined) { to.push(SPECIAL_NULL); return; }
+  if (data === true) { to.push(SPECIAL_TRUE); return; }
+  if (data === false) { to.push(SPECIAL_FALSE); return; }
+  switch (typeof data) {
+    case 'number': encodeNum(to, BigInt(data)); return;
+    case 'bigint': encodeNum(to, data); return;
+    case 'string': {
+      const str = new TextEncoder().encode(data);
+      encodeNumWithType(to, BigInt(str.length), TYPE_STR);
+      for (const c of str) to.push(c);
+      return;
+    }
+    case 'object': {
+      if (data instanceof Uint8Array) {
+        encodeNumWithType(to, BigInt(data.length), TYPE_BYTES);
+        for (const c of data) to.push(c);
+      } else if (Array.isArray(data)) {
+        encodeNumWithType(to, BigInt(data.length), TYPE_ARR);
+        for (const c of data) encodeImpl(to, c);
+      } else if (Object.getPrototypeOf(data) === Object.prototype) {
+        const entries = Object.keys(data).map(k => [k, data[k]]);
+        encodeMap(to, entries);
+      }
+      return;
+    }
+  }
+}
+
 export function encodeGenLayerCalldata(data) {
   const arr = [];
-  
-  function writeNum(to, val) {
-    if (val === 0n) { to.push(0); return; }
-    while (val > 0) {
-      let cur = Number(val & 0x7fn);
-      val >>= 7n;
-      if (val > 0) cur |= 128;
-      to.push(cur);
-    }
-  }
-
-  function encodeNumWithType(to, val, type) {
-    const res = (val << 3n) | BigInt(type);
-    writeNum(to, res);
-  }
-
-  function encodeImpl(to, item) {
-    if (item === null || item === undefined) { to.push(0); return; }
-    if (item === true) { to.push(16); return; }
-    if (item === false) { to.push(8); return; }
-    
-    switch (typeof item) {
-      case 'number': {
-        const bigVal = BigInt(item);
-        encodeNumWithType(to, bigVal >= 0n ? bigVal : -bigVal, bigVal >= 0n ? 1 : 2);
-        return;
-      }
-      case 'bigint': {
-        encodeNumWithType(to, item >= 0n ? item : -item, item >= 0n ? 1 : 2);
-        return;
-      }
-      case 'string': {
-        const strBytes = new TextEncoder().encode(item);
-        encodeNumWithType(to, BigInt(strBytes.length), 4);
-        for (const b of strBytes) to.push(b);
-        return;
-      }
-      case 'object': {
-        if (Array.isArray(item)) {
-          encodeNumWithType(to, BigInt(item.length), 5);
-          for (const el of item) encodeImpl(to, el);
-        }
-        return;
-      }
-    }
-  }
-
   encodeImpl(arr, data);
-  const encodedBytes = new Uint8Array(arr);
-  return toRlp([encodedBytes].map((param) => toHex(param)));
+  return toRlp([new Uint8Array(arr)].map(p => toHex(p)));
 }
 
 /**
@@ -120,9 +156,77 @@ export async function writeContractWithMetaMask({ address, functionName, args, u
     return txHash;
   } catch (err) {
     if (err.message && err.message.includes('502')) {
-      throw new Error('GenLayer Studio RPC returned 502 Bad Gateway. The hosted network node is currently experiencing temporary maintenance. Please try again in a few moments.');
+      throw new Error('GenLayer Studio RPC returned 502 Bad Gateway. Network node is currently experiencing temporary maintenance. Please try again in a few moments.');
     }
     throw err;
+  }
+}
+
+/**
+ * Polls GenLayer RPC node until transaction status reaches FINALIZED or ACCEPTED.
+ */
+export async function waitForTransactionFinalization(txHash, onStatusUpdate) {
+  const client = getGenLayerClient();
+  const maxRetries = 45;
+  const delayMs = 3000;
+
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const tx = await client.getTransaction({ hash: txHash });
+      const status = tx?.status || 'PENDING';
+      if (onStatusUpdate) onStatusUpdate(status);
+
+      if (status === 'FINALIZED' || status === 'ACCEPTED') {
+        return tx;
+      }
+    } catch (e) {
+      // Retry silently during pending consensus
+    }
+    await new Promise((res) => setTimeout(res, delayMs));
+  }
+
+  throw new Error(`Transaction ${txHash} did not reach accepted finalization in time.`);
+}
+
+/**
+ * Reads real on-chain batch details from contract get_batch(batch_id).
+ */
+export async function readOnChainBatch(batchId) {
+  const client = getGenLayerClient();
+  try {
+    const rawResult = await client.readContract({
+      address: GREENLEDGER_CONTRACT_ADDRESS,
+      functionName: 'get_batch',
+      args: [batchId],
+    });
+    return rawResult;
+  } catch (err) {
+    console.error('Failed to read on-chain batch:', err);
+    return null;
+  }
+}
+
+/**
+ * Reads real on-chain balance from contract balance_of(account).
+ */
+export async function readOnChainBalance(accountAddress) {
+  if (!accountAddress) return 0n;
+  const client = getGenLayerClient();
+  try {
+    const rawBal = await client.readContract({
+      address: GREENLEDGER_CONTRACT_ADDRESS,
+      functionName: 'balance_of',
+      args: [accountAddress],
+    });
+    if (typeof rawBal === 'bigint') return rawBal;
+    if (typeof rawBal === 'string') {
+      if (rawBal.startsWith('0x')) return BigInt(rawBal);
+      return BigInt(rawBal);
+    }
+    return 0n;
+  } catch (err) {
+    console.error('Failed to read on-chain balance:', err);
+    return 0n;
   }
 }
 
