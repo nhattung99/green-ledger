@@ -231,6 +231,44 @@ export async function readOnChainBalance(accountAddress) {
 }
 
 /**
+ * Reads all on-chain batches dynamically from contract get_batch_count and get_batch_id_at.
+ */
+export async function readAllOnChainBatches() {
+  const client = getGenLayerClient();
+  try {
+    const rawCount = await client.readContract({
+      address: GREENLEDGER_CONTRACT_ADDRESS,
+      functionName: 'get_batch_count',
+      args: [],
+    });
+    
+    let count = 0;
+    if (typeof rawCount === 'number') count = rawCount;
+    else if (typeof rawCount === 'bigint') count = Number(rawCount);
+    else if (typeof rawCount === 'string') count = parseInt(rawCount, 16) || parseInt(rawCount, 10) || 0;
+
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const batchId = await client.readContract({
+        address: GREENLEDGER_CONTRACT_ADDRESS,
+        functionName: 'get_batch_id_at',
+        args: [i],
+      });
+      if (batchId) {
+        const batchData = await readOnChainBatch(batchId);
+        if (batchData && Object.keys(batchData).length > 0) {
+          list.push(batchData);
+        }
+      }
+    }
+    return list;
+  } catch (err) {
+    console.error('Failed to read on-chain batch list:', err);
+    return [];
+  }
+}
+
+/**
  * Ensures user's MetaMask is connected to GenLayer Studionet network.
  */
 export async function connectMetaMaskNetwork() {

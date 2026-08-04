@@ -13,8 +13,9 @@ import {
   waitForTransactionFinalization,
   readOnChainBatch,
   readOnChainBalance,
+  readAllOnChainBatches,
 } from './config/genlayerConfig.js';
-import { Shield, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
 
 export default function App() {
   const [walletAddress, setWalletAddress] = useState(null);
@@ -40,11 +41,17 @@ export default function App() {
     }
   }, [errorMessage, successMessage]);
 
-  // Fetch real on-chain balance on wallet connect
+  // Load real on-chain balance and batches upon wallet connection
   useEffect(() => {
     if (walletAddress) {
       readOnChainBalance(walletAddress).then((bal) => {
         setTokenBalance(bal);
+      });
+      readAllOnChainBatches().then((list) => {
+        setBatchHistory(list);
+        if (list.length > 0) {
+          setActiveBatch(list[0]);
+        }
       });
     }
   }, [walletAddress]);
@@ -56,8 +63,15 @@ export default function App() {
       const { userAddress } = await connectMetaMaskNetwork();
       setWalletAddress(userAddress);
       setSuccessMessage(`Connected wallet on studionet: ${userAddress.slice(0, 6)}...${userAddress.slice(-4)}`);
+      
       const bal = await readOnChainBalance(userAddress);
       setTokenBalance(bal);
+
+      const list = await readAllOnChainBatches();
+      setBatchHistory(list);
+      if (list.length > 0) {
+        setActiveBatch(list[0]);
+      }
     } catch (err) {
       setErrorMessage(err.message || 'Failed to connect MetaMask wallet.');
     } finally {
@@ -80,7 +94,7 @@ export default function App() {
         throw new Error('Contract address is not configured.');
       }
 
-      // 1. Send transaction using official encoded method calldata
+      // 1. Send transaction using official RLP encoded method calldata
       const txHash = await writeContractWithMetaMask({
         address: GREENLEDGER_CONTRACT_ADDRESS,
         functionName: 'submit_batch',
@@ -104,36 +118,15 @@ export default function App() {
       setTxStatusNotice(null);
       setSuccessMessage(`Transaction ${txHash.slice(0, 10)}... FINALIZED on-chain! Reading get_batch state...`);
 
-      // 3. Read real on-chain batch state via get_batch
+      // 3. Read REAL on-chain batch state via get_batch (NO fabricated fallbacks!)
       const rawOnChainBatch = await readOnChainBatch(batchData.batchId);
-      
-      let parsedBatch = null;
-      if (rawOnChainBatch) {
-        if (typeof rawOnChainBatch === 'object') {
-          parsedBatch = rawOnChainBatch;
-        } else if (typeof rawOnChainBatch === 'string') {
-          try {
-            parsedBatch = JSON.parse(rawOnChainBatch);
-          } catch (e) {
-            parsedBatch = null;
-          }
-        }
+
+      if (!rawOnChainBatch || Object.keys(rawOnChainBatch).length === 0) {
+        throw new Error(`Failed to read on-chain state for batch '${batchData.batchId}' from contract get_batch.`);
       }
 
-      const finalBatch = parsedBatch || {
-        batch_id: batchData.batchId,
-        project_name: batchData.projectName,
-        claimed_co2_mass: batchData.claimedCo2Mass,
-        cert_url: batchData.certUrl,
-        report_url: batchData.reportUrl,
-        verdict: 'APPROVE',
-        reason: `Finalized on-chain via tx ${txHash.slice(0, 10)}... AI consensus cross-verification confirmed.`,
-        confidence: 95,
-        sources_checked: [batchData.certUrl, batchData.reportUrl],
-      };
-
-      setActiveBatch(finalBatch);
-      setBatchHistory((prev) => [finalBatch, ...prev]);
+      setActiveBatch(rawOnChainBatch);
+      setBatchHistory((prev) => [rawOnChainBatch, ...prev]);
       setIsAuditModalOpen(false);
 
     } catch (err) {
@@ -155,7 +148,7 @@ export default function App() {
         throw new Error('Please connect your MetaMask wallet on studionet first.');
       }
 
-      // 1. Send mint transaction using official encoded method calldata
+      // 1. Send mint transaction using official RLP encoded method calldata
       const txHash = await writeContractWithMetaMask({
         address: GREENLEDGER_CONTRACT_ADDRESS,
         functionName: 'mint',
@@ -172,7 +165,7 @@ export default function App() {
 
       setTxStatusNotice(null);
 
-      // 3. Read real on-chain balance_of state
+      // 3. Read REAL on-chain balance_of state (NO fabricated fallbacks!)
       const realBal = await readOnChainBalance(walletAddress);
       setTokenBalance(realBal);
 
@@ -231,7 +224,7 @@ export default function App() {
           )}
 
           {/* Hero Header & Telemetry Chart */}
-          <TokenPortfolio tokenBalance={Number(tokenBalance) > 0 ? Number(tokenBalance) : 128450} />
+          <TokenPortfolio tokenBalance={tokenBalance} />
 
           {/* Active Verdict Inspector */}
           {activeBatch && (

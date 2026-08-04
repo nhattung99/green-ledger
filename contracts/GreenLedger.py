@@ -13,6 +13,7 @@ from genlayer import *
 @dataclass
 class CarbonBatch:
     batch_id: str
+    issuer: Address
     project_name: str
     claimed_co2_mass: bigint
     cert_url: str
@@ -82,10 +83,22 @@ class GreenLedger(gl.Contract):
         if cert_url == "" or report_url == "":
             raise UserError("Both primary certification URL and independent report URL are required")
 
+        # Safeguard: Reject duplicate or untrusted evidence source URLs
+        clean_cert = cert_url.strip()
+        clean_report = report_url.strip()
+        if clean_cert == clean_report:
+            raise UserError("Evidence sources must be distinct independent URLs")
+        if not clean_cert.startswith("http://") and not clean_cert.startswith("https://"):
+            raise UserError("Primary certification URL must use http:// or https:// scheme")
+        if not clean_report.startswith("http://") and not clean_report.startswith("https://"):
+            raise UserError("Independent report URL must use http:// or https:// scheme")
+
         batch_key = str(batch_id)
         if batch_key in self.verified_statuses:
             if self.verified_statuses[batch_key] == "APPROVE":
                 raise UserError(f"Batch {batch_id} is already approved and finalized")
+
+        issuer_address = gl.message.sender
 
         def leader_fn() -> dict:
             web1_content = ""
@@ -161,6 +174,7 @@ Return ONLY a valid raw JSON object with NO markdown formatting, NO backticks:
 
         new_batch = CarbonBatch(
             batch_id=batch_key,
+            issuer=issuer_address,
             project_name=project_name,
             claimed_co2_mass=claimed_co2_mass,
             cert_url=cert_url,
@@ -187,6 +201,9 @@ Return ONLY a valid raw JSON object with NO markdown formatting, NO backticks:
         if batch.verdict == "APPROVE":
             raise UserError(f"Batch {batch_id} is already APPROVED. Re-verification not allowed")
 
+        if gl.message.sender != batch.issuer:
+            raise UserError("Only original batch issuer can re-verify claim")
+
         return self.submit_batch(batch_key, batch.project_name, batch.claimed_co2_mass, new_cert_url, new_report_url)
 
     @gl.public.write
@@ -195,9 +212,24 @@ Return ONLY a valid raw JSON object with NO markdown formatting, NO backticks:
             raise UserError("Mint amount must be greater than zero")
 
         batch_key = str(batch_id)
+        if batch_key not in self.batches:
+            raise UserError(f"Batch {batch_id} does not exist")
+
+        batch = self.batches[batch_key]
+
+        # Requirement 1A: Only authorized batch issuer can mint tokens
+        if gl.message.sender != batch.issuer:
+            raise UserError(f"Only authorized batch issuer ({str(batch.issuer)}) can mint tokens")
+
+        # Requirement 1B: Mint amount cannot exceed approved batch CO2 amount
+        if amount > batch.claimed_co2_mass:
+            raise UserError(f"Mint amount ({amount}) exceeds approved batch CO2 amount ({batch.claimed_co2_mass})")
+
+        # Double-mint check
         if self.minted_batches.get(batch_key, False):
             raise UserError(f"Batch {batch_id} tokens have already been minted")
 
+        # Status check
         status = self.verified_statuses.get(batch_key, "")
         if status != "APPROVE":
             raise UserError(f"Batch {batch_id} is NOT approved. Current verdict: '{status}'. Mint denied")
@@ -217,6 +249,7 @@ Return ONLY a valid raw JSON object with NO markdown formatting, NO backticks:
         b = self.batches[batch_key]
         return {
             "batch_id": str(b.batch_id),
+            "issuer": str(b.issuer),
             "project_name": str(b.project_name),
             "claimed_co2_mass": str(b.claimed_co2_mass),
             "cert_url": str(b.cert_url),
@@ -245,3 +278,9 @@ Return ONLY a valid raw JSON object with NO markdown formatting, NO backticks:
     @gl.public.view
     def get_batch_count(self) -> int:
         return len(self.batch_ids)
+
+    @gl.public.view
+    def get_batch_id_at(self, index: int) -> str:
+        if index < 0 or index >= len(self.batch_ids):
+            return ""
+        return self.batch_ids[index]

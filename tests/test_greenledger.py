@@ -1,4 +1,4 @@
-# gltest test suite for GreenLedger Unified Intelligent Contract (v0.2.16)
+# gltest test suite for GreenLedger Intelligent Contract
 # Run with: gltest tests/test_greenledger.py --network studionet (or localnet)
 
 import json
@@ -39,16 +39,89 @@ def test_happy_path_verification_and_mint(gltest):
     assert verdict == "APPROVE"
     assert contract.view.is_approved(batch_id) is True
 
-    # Mint carbon credit token
+    # Mint carbon credit token by authorized issuer (gltest.accounts[0])
     mint_res = contract.write.mint(gltest.accounts[0], batch_id, 500)
     assert mint_res is True
     assert contract.view.balance_of(gltest.accounts[0]) == 500
     assert contract.view.is_batch_minted(batch_id) is True
 
 
+def test_unauthorized_issuer_mint_prevention(gltest):
+    """
+    Test 2: Requirement - Non-authorized account trying to mint tokens raises UserError.
+    """
+    contract = gltest.deploy_contract("contracts/GreenLedger.py")
+
+    gltest.sim_installMocks({
+        "web.render": {
+            "https://cert.verra.org/9821": "Valid cert text...",
+            "https://gov.audit.report/alpha": "Valid report text..."
+        },
+        "exec_prompt": json.dumps({"verdict": "APPROVE", "reason": "Verified", "confidence": 95})
+    })
+
+    batch_id = "BATCH-UNAUTH"
+    # Account 0 submits the batch claim (becomes authorized issuer)
+    contract.as_account(gltest.accounts[0]).write.submit_batch(
+        batch_id, "Project Auth", 200, "https://cert.verra.org/9821", "https://gov.audit.report/alpha"
+    )
+
+    # Account 1 attempts to mint (unauthorized issuer)
+    with pytest.raises(Exception):
+        contract.as_account(gltest.accounts[1]).write.mint(gltest.accounts[1], batch_id, 200)
+
+
+def test_oversized_mint_amount_prevention(gltest):
+    """
+    Test 3: Requirement - Minting amount exceeding approved batch CO2 mass raises UserError.
+    """
+    contract = gltest.deploy_contract("contracts/GreenLedger.py")
+
+    gltest.sim_installMocks({
+        "web.render": {
+            "https://cert.verra.org/9821": "Valid cert text...",
+            "https://gov.audit.report/alpha": "Valid report text..."
+        },
+        "exec_prompt": json.dumps({"verdict": "APPROVE", "reason": "Verified", "confidence": 95})
+    })
+
+    batch_id = "BATCH-OVERSIZED"
+    contract.write.submit_batch(
+        batch_id, "Project Size", 300, "https://cert.verra.org/9821", "https://gov.audit.report/alpha"
+    )
+
+    # Attempt to mint 500 when approved amount is 300
+    with pytest.raises(Exception):
+        contract.write.mint(gltest.accounts[0], batch_id, 500)
+
+
+def test_duplicate_evidence_sources_prevention(gltest):
+    """
+    Test 4: Requirement - Submitting identical URLs for both evidence sources raises UserError.
+    """
+    contract = gltest.deploy_contract("contracts/GreenLedger.py")
+
+    with pytest.raises(Exception):
+        contract.write.submit_batch(
+            "BATCH-DUP", "Project Dup", 100, "https://cert.verra.org/9821", "https://cert.verra.org/9821"
+        )
+
+
+def test_untrusted_evidence_url_scheme_prevention(gltest):
+    """
+    Test 5: Requirement - Submitting non-HTTP/HTTPS evidence URLs raises UserError.
+    """
+    contract = gltest.deploy_contract("contracts/GreenLedger.py")
+
+    with pytest.raises(Exception):
+        contract.write.submit_batch(
+            "BATCH-BADURL", "Project Bad URL", 100, "ftp://untrusted.com/cert", "https://gov.report/ok"
+        )
+
+
 def test_edge_case_single_source_escalation(gltest):
     """
-    Test 2: Edge Case - Less than 2 valid web sources automatically escalates to NEEDS_MORE_EVIDENCE.
+    Test 6: Edge Case - Less than 2 valid web sources automatically escalates to NEEDS_MORE_EVIDENCE.
     """
     contract = gltest.deploy_contract("contracts/GreenLedger.py")
 
@@ -74,7 +147,7 @@ def test_edge_case_single_source_escalation(gltest):
 
 def test_edge_case_low_confidence_escalation(gltest):
     """
-    Test 3: Edge Case - LLM confidence score < 70% automatically escalates to NEEDS_MORE_EVIDENCE.
+    Test 7: Edge Case - LLM confidence score < 70% automatically escalates to NEEDS_MORE_EVIDENCE.
     """
     contract = gltest.deploy_contract("contracts/GreenLedger.py")
 
@@ -106,7 +179,7 @@ def test_edge_case_low_confidence_escalation(gltest):
 
 def test_edge_case_double_mint_prevention(gltest):
     """
-    Test 4: Edge Case - Double minting an already minted batch raises UserError.
+    Test 8: Edge Case - Double minting an already minted batch raises UserError.
     """
     contract = gltest.deploy_contract("contracts/GreenLedger.py")
 
@@ -131,7 +204,7 @@ def test_edge_case_double_mint_prevention(gltest):
 
 def test_edge_case_zero_co2_mass(gltest):
     """
-    Test 5: Edge Case - Submitting 0 CO2 mass raises UserError.
+    Test 9: Edge Case - Submitting 0 CO2 mass raises UserError.
     """
     contract = gltest.deploy_contract("contracts/GreenLedger.py")
 
